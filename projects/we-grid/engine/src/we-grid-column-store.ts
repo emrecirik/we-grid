@@ -393,7 +393,8 @@ export class WeGridColumnStore<T extends object = Record<string, unknown>> imple
         order = new Uint32Array(this.size);
         for (let i = 0; i < this.size; i++) order[i] = i;
       }
-      for (let k = (request.sort?.length ?? 0) - 1; k >= 0; k--) order = this.sortBy(order, request.sort![k].field, request.sort![k].direction);
+      for (let k = (request.sort?.length ?? 0) - 1; k >= 0; k--)
+        order = this.sortBy(order, request.sort![k].field, request.sort![k].direction, request.locale);
       // Then group by group, innermost level first — each pass is stable, so the sort holds inside a group
       for (let level = groupBy.length - 1; level >= 0; level--) {
         order = weGridRadixSort(order, [this.groupRanks(this.fields.indexOf(groupBy[level]), request.locale).ranks]);
@@ -419,7 +420,7 @@ export class WeGridColumnStore<T extends object = Record<string, unknown>> imple
       for (let i = 0; i < count; i++) seen.add(decode(column, order ? order[i] : i));
     }
     return Array.from(seen)
-      .sort((a, b) => weGridCompareSortValues(a, b, 'asc'))
+      .sort((a, b) => weGridCompareSortValues(a, b, 'asc', request.locale))
       .slice(0, limit);
   }
 
@@ -807,7 +808,7 @@ export class WeGridColumnStore<T extends object = Record<string, unknown>> imple
 
   // ─── Sorting ──────────────────────────────────────────────────────
 
-  private sortBy(order: Uint32Array, field: string, direction: 'asc' | 'desc'): Uint32Array {
+  private sortBy(order: Uint32Array, field: string, direction: 'asc' | 'desc', locale?: string): Uint32Array {
     const c = this.fields.indexOf(field);
     if (c < 0) return order;
     const column = this.columns[c];
@@ -834,11 +835,15 @@ export class WeGridColumnStore<T extends object = Record<string, unknown>> imple
         break;
       }
     }
+    // shortcut: a sorted dict column's codes are baked in code-point order at load time (sortDictionary), so this
+    // locale only reaches unsorted/'any' columns here; upgrade by re-ranking the dictionary per locale if that matters.
     if (words) return weGridRadixSort(order, words, descending !== flip);
     const position = new Uint32Array(this.size);
     order.forEach((row, i) => (position[row] = i));
     return Uint32Array.from(
-      Array.from(order).sort((a, b) => weGridCompareSortValues(decode(column, a), decode(column, b), direction) || position[a] - position[b])
+      Array.from(order).sort(
+        (a, b) => weGridCompareSortValues(decode(column, a), decode(column, b), direction, locale) || position[a] - position[b]
+      )
     );
   }
 }

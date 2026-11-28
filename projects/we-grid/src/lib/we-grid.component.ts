@@ -2430,7 +2430,8 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     });
     const order = weGridSortedIndices(
       readers.map((read) => source.map((row) => read(row))),
-      keys.map((k) => k.direction)
+      keys.map((k) => k.direction),
+      this.locale.intlLocale
     );
     this.displayData = Array.from(order, (i) => source[i]);
     this.applyGrouping();
@@ -3969,7 +3970,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     });
     return (a, b) => {
       for (const { read, direction } of keys) {
-        const c = weGridCompareSortValues(read(a.row), read(b.row), direction);
+        const c = weGridCompareSortValues(read(a.row), read(b.row), direction, this.locale.intlLocale);
         if (c) return c;
       }
       return 0;

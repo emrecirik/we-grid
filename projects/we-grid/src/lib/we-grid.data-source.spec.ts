@@ -89,7 +89,8 @@ describe('WeGridComponent dataSource', () => {
     expect(rows().every((r) => r.textContent?.includes('Bursa'))).toBeTrue();
     const store = host.source as WeGridColumnStore<Row>;
     const listed = await firstValueFrom(store.checklistValues({ field: 'city', search: null, filters: [], limit: 10 }));
-    expect(listed.values.map((v) => v.value)).toEqual(['Ankara', 'Bursa', 'Van', 'İzmir']);
+    // Locale-aware order (Intl.Collator), not code-point order — İ sorts with I, not after V
+    expect(listed.values.map((v) => v.value)).toEqual(['Ankara', 'Bursa', 'İzmir', 'Van']);
   });
 
   it('shows placeholders while an asynchronous source answers', async () => {

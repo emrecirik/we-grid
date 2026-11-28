@@ -54,4 +54,33 @@ describe('weGridSortedIndices', () => {
     expect(weGridSortedIndices([[]], ['asc']).length).toBe(0);
     expect(weGridSortedIndices([], []).length).toBe(0);
   });
+
+  it('orders text per the given locale instead of code points, matching Intl.Collator', () => {
+    const cities = ['Zeytin', 'Çanakkale', 'ılık', 'İstanbul', 'Ödeme', 'Şişli', 'Üsküdar', 'adana', 'Bursa', 'cami'];
+    const collator = new Intl.Collator('tr-TR', { numeric: true });
+    const expectedAsc = cities
+      .map((_, i) => i)
+      .sort((a, b) => collator.compare(cities[a], cities[b]));
+    // Code-point order would put every ASCII-uppercase/lowercase letter before every non-ASCII one — Z before Ç, Ö, Ş, Ü
+    expect(expectedAsc[expectedAsc.length - 1]).toBe(0);
+    expect(Array.from(weGridSortedIndices([cities], ['asc'], 'tr-TR'))).toEqual(expectedAsc);
+    expect(Array.from(weGridSortedIndices([cities], ['desc'], 'tr-TR'))).toEqual([...expectedAsc].reverse());
+  });
+
+  it('weGridCompareSortValues orders text per locale too, for the non-encodable fallback path', () => {
+    const collator = new Intl.Collator('tr-TR');
+    for (const [a, b] of [['Çanakkale', 'adana'], ['ılık', 'İstanbul'], ['z', 'Üsküdar']]) {
+      expect(Math.sign(weGridCompareSortValues(a, b, 'asc', 'tr-TR'))).toBe(Math.sign(collator.compare(a, b)));
+    }
+  });
+
+  it('keeps numeric-string ordering (item2 before item10) and null placement with a locale set', () => {
+    const values = ['item10', null, 'item2', 'item1'];
+    expect(Array.from(weGridSortedIndices([values], ['asc'], 'tr-TR'))).toEqual([1, 3, 2, 0]);
+  });
+
+  it('is stable under a locale too — ties keep original row order', () => {
+    const city = ['B', 'A', 'B', 'A'];
+    expect(Array.from(weGridSortedIndices([city], ['asc'], 'tr-TR'))).toEqual([1, 3, 0, 2]);
+  });
 });

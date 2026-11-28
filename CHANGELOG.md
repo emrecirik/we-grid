@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.62.1 — 2026-11-28
+
+### Fixed
+
+- Client-side text sorting and grouping used code-point order, so Turkish (and other
+  locale-specific) letters sorted wrong — "Çanakkale", "İstanbul", "Ödeme", "Şişli" and "Üsküdar"
+  landed after "Z", and case alone changed order. `weGridSortedIndices` and
+  `weGridCompareSortValues` now take an optional `locale` and compare text with `Intl.Collator`,
+  matching the locale-aware order grouping already used; the grid passes `locale.intlLocale`.
+  Numeric strings ("item2" before "item10"), null placement and sort stability are unchanged, and
+  so is the sort's performance on large datasets.
+
 ## 0.62.0 — 2026-11-25
 
 ### Added

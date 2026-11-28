@@ -1,10 +1,31 @@
 import { WeGridSortDirection } from './we-grid-column-kind';
 
-/** Empty values sort first ascending and last descending; everything else by `<` */
-export function weGridCompareSortValues(va: unknown, vb: unknown, direction: WeGridSortDirection): number {
+const collators = new Map<string, Intl.Collator>();
+
+/**
+ * Cached per locale (`undefined` uses the runtime's default locale, keyed as ''). Default
+ * sensitivity keeps letters distinct (ç ≠ c) while case only breaks ties instead of dominating —
+ * so "a" sorts next to "A", not every lowercase letter after every uppercase one.
+ */
+function collator(locale?: string): Intl.Collator {
+  const key = locale ?? '';
+  let c = collators.get(key);
+  if (!c) {
+    c = new Intl.Collator(locale, { numeric: true });
+    collators.set(key, c);
+  }
+  return c;
+}
+
+/** Empty values sort first ascending and last descending; strings compare by locale, everything else by `<` */
+export function weGridCompareSortValues(va: unknown, vb: unknown, direction: WeGridSortDirection, locale?: string): number {
   if (va == null && vb == null) return 0;
   if (va == null) return direction === 'asc' ? -1 : 1;
   if (vb == null) return direction === 'asc' ? 1 : -1;
+  if (typeof va === 'string' && typeof vb === 'string') {
+    const c = collator(locale).compare(va, vb);
+    return direction === 'asc' ? c : -c;
+  }
   if ((va as never) < (vb as never)) return direction === 'asc' ? -1 : 1;
   if ((va as never) > (vb as never)) return direction === 'asc' ? 1 : -1;
   return 0;
@@ -32,27 +53,29 @@ export function weGridCompareGroupValues(a: unknown, b: unknown, locale?: string
  * instead of seconds. Columns of other or mixed types fall back to a stable comparison sort.
  * NaN and invalid dates sort with the empty values.
  */
-export function weGridSortedIndices(keys: unknown[][], directions: WeGridSortDirection[]): Uint32Array {
+export function weGridSortedIndices(keys: unknown[][], directions: WeGridSortDirection[], locale?: string): Uint32Array {
   const n = keys.length > 0 ? keys[0].length : 0;
   let order = new Uint32Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
   if (n < 2) return order;
-  for (let k = keys.length - 1; k >= 0; k--) order = sortByKey(order, keys[k], directions[k]);
+  for (let k = keys.length - 1; k >= 0; k--) order = sortByKey(order, keys[k], directions[k], locale);
   return order;
 }
 
-function sortByKey(order: Uint32Array, column: unknown[], direction: WeGridSortDirection): Uint32Array {
-  const words = encodeKey(column);
+function sortByKey(order: Uint32Array, column: unknown[], direction: WeGridSortDirection, locale?: string): Uint32Array {
+  const words = encodeKey(column, locale);
   if (!words) {
     const position = new Uint32Array(order.length);
     order.forEach((row, i) => (position[row] = i));
-    return Uint32Array.from(Array.from(order).sort((a, b) => weGridCompareSortValues(column[a], column[b], direction) || position[a] - position[b]));
+    return Uint32Array.from(
+      Array.from(order).sort((a, b) => weGridCompareSortValues(column[a], column[b], direction, locale) || position[a] - position[b])
+    );
   }
   return weGridRadixSort(order, words, direction === 'desc');
 }
 
 /** Unsigned keys whose order is the values' order, least significant word first — null when the column can't be encoded */
-function encodeKey(column: unknown[]): WeGridRadixWord[] | null {
+function encodeKey(column: unknown[], locale?: string): WeGridRadixWord[] | null {
   const n = column.length;
   let kind: 'number' | 'string' | null = null;
   for (let i = 0; i < n; i++) {
@@ -63,7 +86,7 @@ function encodeKey(column: unknown[]): WeGridRadixWord[] | null {
     kind = k;
   }
   if (kind === 'string') {
-    const unique = Array.from(new Set(column.filter((v): v is string => typeof v === 'string'))).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const unique = Array.from(new Set(column.filter((v): v is string => typeof v === 'string'))).sort((a, b) => collator(locale).compare(a, b));
     const rank = new Map(unique.map((v, i) => [v, i + 1]));
     // 0 is the empty value, so it sorts first
     return [Uint32Array.from(column, (v) => (typeof v === 'string' ? (rank.get(v) as number) : 0))];
