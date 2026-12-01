@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.62.2 — 2026-12-01
+
+### Fixed
+
+- `<we-sheet>`'s header filter list squeezed its values into each other once there were more than
+  fit in its 14rem height: the labels clip their text (`overflow: hidden`), which lets a flex item
+  shrink below its content, so a column with hundreds of distinct values drew them overlapping and
+  unreadable. The values now keep their full height and the list scrolls.
+
 ## 0.62.1 — 2026-11-28
 
 ### Fixed

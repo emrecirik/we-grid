@@ -367,6 +367,20 @@ describe('WeSheetComponent', () => {
     expect(cellEl('A2')).toBeTruthy();
   });
 
+  it('keeps every filter value a full row tall when the list scrolls', () => {
+    const cells: Record<string, { v: string }> = { A1: { v: 'Code' } };
+    for (let r = 2; r <= 201; r++) cells['A' + r] = { v: 'YS' + r };
+    sheet().setData({ version: 1, rows: 201, cols: 1, headerRow: true, autoFilter: true, cells });
+    fixture.detectChanges();
+    cellEl('A1').querySelector<HTMLElement>('.we-sheet__filter-btn')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    const list = el().querySelector<HTMLElement>('.we-sheet__filter-values')!;
+    const labels = Array.from(list.querySelectorAll<HTMLElement>('label'));
+    expect(labels.length).toBe(200);
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    expect(Math.min(...labels.map((l) => l.offsetHeight))).toBeGreaterThanOrEqual(labels[0].scrollHeight);
+  });
+
   it('keeps hidden rows out of edits, moves and pastes, and moves filters with their column', () => {
     sheet().setData({
       version: 1, rows: 8, cols: 3, headerRow: true, autoFilter: true, filters: { A: ['x'] },

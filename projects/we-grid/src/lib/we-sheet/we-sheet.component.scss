@@ -543,6 +543,11 @@
   flex-direction: column;
   max-height: 14rem;
   overflow-y: auto;
+
+  // The labels clip their text (overflow: hidden), so without this a long list squeezes them into each other
+  > label {
+    flex-shrink: 0;
+  }
 }
 
 // The arrow that opens a dropdown-list cell's choices
