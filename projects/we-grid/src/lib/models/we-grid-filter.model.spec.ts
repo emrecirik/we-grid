@@ -3,8 +3,8 @@ import { weGridDefaultFilterOperator, weGridFilterOperatorsFor, weGridQuickFilte
 
 describe('weGridFilterOperatorsFor', () => {
   it('returns the full list of each type when no restriction is given', () => {
-    expect(weGridFilterOperatorsFor('text')).toEqual(['contains', 'startsWith', 'equals']);
-    expect(weGridFilterOperatorsFor('custom')).toEqual(['contains', 'startsWith', 'equals']);
+    expect(weGridFilterOperatorsFor('text')).toEqual(['contains', 'allWords', 'startsWith', 'equals']);
+    expect(weGridFilterOperatorsFor('custom')).toEqual(['contains', 'allWords', 'startsWith', 'equals']);
     expect(weGridFilterOperatorsFor('number')).toEqual(['eq', 'gt', 'lt', 'between']);
     expect(weGridFilterOperatorsFor('currency')).toEqual(['eq', 'gt', 'lt', 'between']);
     expect(weGridFilterOperatorsFor('date')).toEqual(['eq', 'before', 'after', 'between']);
@@ -29,7 +29,7 @@ describe('weGridFilterOperatorsFor', () => {
   });
 
   it('falls back to the full list when nothing in the restriction fits the type', () => {
-    expect(weGridFilterOperatorsFor('text', ['gt'])).toEqual(['contains', 'startsWith', 'equals']);
+    expect(weGridFilterOperatorsFor('text', ['gt'])).toEqual(['contains', 'allWords', 'startsWith', 'equals']);
   });
 
   it('falls back to the full list for an empty restriction', () => {
@@ -38,7 +38,7 @@ describe('weGridFilterOperatorsFor', () => {
 
   it('hands out a copy, never the shared list', () => {
     weGridFilterOperatorsFor('text').push('gt');
-    expect(weGridFilterOperatorsFor('text')).toEqual(['contains', 'startsWith', 'equals']);
+    expect(weGridFilterOperatorsFor('text')).toEqual(['contains', 'allWords', 'startsWith', 'equals']);
   });
 });
 

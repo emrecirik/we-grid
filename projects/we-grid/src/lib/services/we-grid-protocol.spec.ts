@@ -41,7 +41,8 @@ describe('we-grid protocol client', () => {
         { field: 'note', operator: 'in', value: [null] },
         { field: 'qty', operator: 'between', value: 2, value2: 9 },
         { field: 'day', operator: 'after', value: new Date(Date.UTC(2026, 0, 2)) },
-        { field: 'code', operator: 'equals', value: null }
+        { field: 'code', operator: 'equals', value: null },
+        { field: 'title', operator: 'allWords', value: ' deposu  benzin ' }
       ])
     ).toEqual([
       { column: 'name', op: 'contains', value: 'ab' },
@@ -50,7 +51,9 @@ describe('we-grid protocol client', () => {
       { column: 'qty', op: '>=', value: 2 },
       { column: 'qty', op: '<=', value: 9 },
       { column: 'day', op: '>', value: '2026-01-02T00:00:00.000Z' },
-      { column: 'code', op: 'isNull' }
+      { column: 'code', op: 'isNull' },
+      { column: 'title', op: 'contains', value: 'deposu' },
+      { column: 'title', op: 'contains', value: 'benzin' }
     ]);
   });
 

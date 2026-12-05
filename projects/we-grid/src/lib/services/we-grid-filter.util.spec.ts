@@ -222,3 +222,31 @@ describe('we-grid-filter.util — date filters', () => {
     expect(at.getMinutes()).toBe(30);
   });
 });
+
+describe('we-grid-filter.util — the "allWords" operator', () => {
+  const products = [
+    { name: 'Benzin deposu OEM siyah drif' },
+    { name: 'benzin deposu oem beyaz cg' },
+    { name: 'Yağ filtresi OEM' }
+  ];
+  const nameColumn = [{ field: 'name', type: 'text' as const }];
+  const find = (value: string) =>
+    applyWeGridFilters(products, filters({ field: 'name', operator: 'allWords', value }), nameColumn).map((p) => p.name);
+
+  it('matches every typed word in any order, as part of a word, ignoring case', () => {
+    expect(find('deposu benzin')).toEqual(['Benzin deposu OEM siyah drif', 'benzin deposu oem beyaz cg']);
+    expect(find('oem depo benzin')).toEqual(['Benzin deposu OEM siyah drif', 'benzin deposu oem beyaz cg']);
+    expect(find('  oem   siyah ')).toEqual(['Benzin deposu OEM siyah drif']);
+    expect(find('oem')).toEqual(products.map((p) => p.name));
+  });
+
+  it('drops a row when any one word is missing, and passes everything for blank input', () => {
+    expect(find('benzin kırmızı')).toEqual([]);
+    expect(find('   ')).toEqual(products.map((p) => p.name));
+  });
+
+  it('is labelled in both languages', () => {
+    expect(weGridFilterOperatorLabel('allWords', 'text', weGridLocaleEn)).toBe('All words');
+    expect(weGridFilterOperatorLabel('allWords', 'text', weGridLocaleTr)).toBe('Tüm Kelimeler');
+  });
+});

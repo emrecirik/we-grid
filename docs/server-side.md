@@ -170,6 +170,7 @@ Every operator and what it means:
 |---|---|---|---|
 | `contains` | text-like | string | `col LIKE '%' + @v + '%'` |
 | `startsWith` | text-like | string | `col LIKE @v + '%'` |
+| `allWords` | text-like | string — words separated by spaces | one `col LIKE '%' + @w + '%'` per word, ANDed — order doesn't matter |
 | `equals` | text-like | string | `col = @v` |
 | `eq` | number-like, date-like, boolean | number / `'yyyy-MM-dd'` / `'true'`/`'false'` | `col = @v` (dates: the whole day) |
 | `gt` / `lt` | number-like | number | `col > @v` / `col < @v` |
@@ -207,6 +208,8 @@ public async Task<PagedResult<ProductDto>> Search(GridQuery query)
             {
                 "contains"   => rows.Where(p => p.Name.Contains(f.Value.GetString()!)),
                 "startsWith" => rows.Where(p => p.Name.StartsWith(f.Value.GetString()!)),
+                "allWords"   => f.Value.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                 .Aggregate(rows, (q, w) => q.Where(p => p.Name.Contains(w))),
                 _            => rows.Where(p => p.Name == f.Value.GetString())
             },
             "category" => rows.Where(p => f.Value.EnumerateArray()

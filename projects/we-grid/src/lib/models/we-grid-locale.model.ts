@@ -133,6 +133,7 @@ export interface WeGridLocale {
   no: string;
   contains: string;
   startsWith: string;
+  allWords: string;
   equals: string;
   before: string;
   after: string;
@@ -620,6 +621,7 @@ export const weGridLocaleEn: WeGridLocale = {
   no: 'No',
   contains: 'Contains',
   startsWith: 'Starts with',
+  allWords: 'All words',
   equals: 'Equals',
   before: 'Before',
   after: 'After',
@@ -1054,6 +1056,7 @@ export const weGridLocaleTr: WeGridLocale = {
   no: 'Hayır',
   contains: 'İçerir',
   startsWith: 'İle Başlar',
+  allWords: 'Tüm Kelimeler',
   equals: 'Eşittir',
   before: 'Öncesi',
   after: 'Sonrası',

@@ -298,10 +298,11 @@ function parseFilter(c: Cursor): WeGridMacroStep {
   const field = c.field();
   const sym = c.operator();
   if (sym === '=' || sym === '>' || sym === '<') return { op: 'filter', field, operator: sym, values: [c.value()] };
-  if (sym) throw new Error('FILTER supports =, >, <, CONTAINS, STARTS WITH, BETWEEN and IN');
+  if (sym) throw new Error('FILTER supports =, >, <, CONTAINS, STARTS WITH, ALL WORDS, BETWEEN and IN');
   const w = c.word();
   if (w === 'CONTAINS') return { op: 'filter', field, operator: 'contains', values: [c.value()] };
   if (w === 'STARTS' && c.accept('WITH')) return { op: 'filter', field, operator: 'startsWith', values: [c.value()] };
+  if (w === 'ALL' && c.accept('WORDS')) return { op: 'filter', field, operator: 'allWords', values: [c.value()] };
   if (w === 'BETWEEN') {
     const a = c.value();
     if (!c.accept('AND')) throw new Error('write BETWEEN 1 AND 9');
@@ -314,7 +315,7 @@ function parseFilter(c: Cursor): WeGridMacroStep {
     if (!c.acceptChar(')')) throw new Error('missing )');
     return { op: 'filter', field, operator: 'in', values };
   }
-  throw new Error('FILTER supports =, >, <, CONTAINS, STARTS WITH, BETWEEN and IN');
+  throw new Error('FILTER supports =, >, <, CONTAINS, STARTS WITH, ALL WORDS, BETWEEN and IN');
 }
 
 const HIGHLIGHT_SYMBOLS: Record<string, WeGridFormatOperator> = { '>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte', '=': 'eq', '<>': 'neq', '!=': 'neq' };
@@ -464,6 +465,7 @@ function stepText(step: WeGridMacroStep): string {
       if (step.operator === 'in') return `FILTER [${step.field}] IN (${v.map(quote).join(', ')})`;
       if (step.operator === 'contains') return `FILTER [${step.field}] CONTAINS ${quote(v[0])}`;
       if (step.operator === 'startsWith') return `FILTER [${step.field}] STARTS WITH ${quote(v[0])}`;
+      if (step.operator === 'allWords') return `FILTER [${step.field}] ALL WORDS ${quote(v[0])}`;
       return `FILTER [${step.field}] ${step.operator} ${quote(v[0])}`;
     }
     case 'clearFilters':
@@ -574,6 +576,7 @@ export function weGridDiffViews(
       const operator: WeGridMacroFilterOperator =
         f.operator === 'contains' ? 'contains' :
         f.operator === 'startsWith' ? 'startsWith' :
+        f.operator === 'allWords' ? 'allWords' :
         oneSided ? (f.value === null || f.value === undefined ? '<' : '>') :
         f.operator === 'between' ? 'between' :
         f.operator === 'in' ? 'in' :

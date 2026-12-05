@@ -377,6 +377,10 @@ export function weGridProtocolWhere(filters: readonly WeGridColumnFilterState[])
       case 'startsWith':
         if (value !== null && value !== undefined && value !== '') where.push({ column: f.field, op: f.operator, value });
         break;
+      case 'allWords':
+        // One 'contains' per word — conditions are ANDed, so the order of the words doesn't matter
+        for (const word of String(value ?? '').split(/\s+/).filter(Boolean)) where.push({ column: f.field, op: 'contains', value: word });
+        break;
       case 'equals':
       case 'eq':
         where.push(value === null || value === undefined || value === '' ? { column: f.field, op: 'isNull' } : { column: f.field, op: '=', value });

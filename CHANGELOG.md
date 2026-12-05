@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.63.0 — 2026-12-05
+
+### Added
+
+- A text filter operator, `allWords` ("All words" / "Tüm Kelimeler"), next to Contains, Starts with
+  and Equals: the typed text is split on whitespace and a row passes when every word appears in the
+  value, in any order and as part of a word, ignoring case — "oem depo benzin" finds
+  "benzin deposu oem siyah drif". It is offered on every text-like column, in the filter row and the
+  popover, saved in views, recorded by macros (`FILTER [Name] ALL WORDS "oem depo benzin"`) and sent
+  through `weGridProtocolWhere` as one `contains` condition per word.
+- **Server-side grids:** the operator reaches your backend as `{ operator: 'allWords', value: 'oem
+  depo benzin' }`. A backend that treats unknown operators as `equals` will now answer that filter
+  wrongly — add the case (see [server-side.md](docs/server-side.md)) or keep it out of the column
+  with `filterOperators`.
+
 ## 0.62.2 — 2026-12-01
 
 ### Fixed

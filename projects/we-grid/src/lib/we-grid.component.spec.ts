@@ -1909,7 +1909,7 @@ describe('WeGridComponent — restricted filter operators (filterOperators)', ()
   });
 
   it('falls back to the full list with a single dev-mode warning when nothing in the list fits the type', () => {
-    expect(component.filterOperatorsFor(column('code'))).toEqual(['contains', 'startsWith', 'equals']);
+    expect(component.filterOperatorsFor(column('code'))).toEqual(['contains', 'allWords', 'startsWith', 'equals']);
     component.filterOperatorsFor(column('code'));
 
     const codeWarnings = warn.calls.allArgs().filter((args) => String(args[0]).includes("'code'"));

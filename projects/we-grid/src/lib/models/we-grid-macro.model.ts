@@ -19,7 +19,7 @@ export interface WeGridMacro {
 }
 
 /** A filter comparison as a script writes it — mapped to the column's filter operator when it runs */
-export type WeGridMacroFilterOperator = '=' | '>' | '<' | 'contains' | 'startsWith' | 'between' | 'in';
+export type WeGridMacroFilterOperator = '=' | '>' | '<' | 'contains' | 'startsWith' | 'allWords' | 'between' | 'in';
 
 /** One parsed step of a macro script */
 export type WeGridMacroStep =

@@ -50,6 +50,8 @@ function matchesText(raw: unknown, filter: WeGridColumnFilterState): boolean {
       return haystack.startsWith(needle);
     case 'equals':
       return haystack === needle;
+    case 'allWords':
+      return needle.split(/\s+/).every((word) => haystack.includes(word));
     default:
       return haystack.includes(needle);
   }

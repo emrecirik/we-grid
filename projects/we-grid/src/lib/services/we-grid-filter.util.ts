@@ -74,6 +74,8 @@ export function weGridFilterOperatorLabel(
       return locale.contains;
     case 'startsWith':
       return locale.startsWith;
+    case 'allWords':
+      return locale.allWords;
     case 'equals':
       return locale.equals;
     default:

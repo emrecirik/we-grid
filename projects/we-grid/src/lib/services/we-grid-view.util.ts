@@ -11,7 +11,7 @@ const MAX_NAME_LENGTH = 100;
 
 const DENSITIES = new Set(['comfortable', 'normal', 'compact']);
 const SUMMARIES = new Set(['sum', 'count', 'avg', 'min', 'max', 'none']);
-const OPERATORS = new Set<WeGridFilterOperator>(['contains', 'startsWith', 'equals', 'eq', 'gt', 'lt', 'between', 'before', 'after', 'in']);
+const OPERATORS = new Set<WeGridFilterOperator>(['contains', 'allWords', 'startsWith', 'equals', 'eq', 'gt', 'lt', 'between', 'before', 'after', 'in']);
 
 /** The query parameter a shared link carries a grid's view in — one per `gridKey`, so two grids on a page don't collide */
 export function weGridViewParamName(gridKey: string): string {

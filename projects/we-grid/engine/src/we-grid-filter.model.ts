@@ -1,8 +1,8 @@
 import { Observable } from 'rxjs';
 import { WeGridColumnType, WeGridHeaderFilterMode, weGridValueKind } from './we-grid-column-kind';
 
-/** Text column filter operators — defaults to 'contains' */
-export type WeGridTextFilterOperator = 'contains' | 'startsWith' | 'equals';
+/** Text column filter operators — defaults to 'contains'; 'allWords' matches every whitespace-separated word in any order */
+export type WeGridTextFilterOperator = 'contains' | 'startsWith' | 'equals' | 'allWords';
 /** Number/currency column filter operators — defaults to 'eq' */
 export type WeGridNumberFilterOperator = 'eq' | 'gt' | 'lt' | 'between';
 /** Date/datetime column filter operators — defaults to 'eq' */
@@ -135,12 +135,12 @@ export function weGridDefaultFilterOperator(type: WeGridColumnType): WeGridFilte
  * The single source both templates render from — they used to repeat these lists independently.
  */
 const WE_GRID_FILTER_OPERATORS_BY_TYPE: Record<WeGridColumnType, readonly WeGridFilterOperator[]> = {
-  text: ['contains', 'startsWith', 'equals'],
-  custom: ['contains', 'startsWith', 'equals'],
-  time: ['contains', 'startsWith', 'equals'],
-  email: ['contains', 'startsWith', 'equals'],
-  url: ['contains', 'startsWith', 'equals'],
-  phone: ['contains', 'startsWith', 'equals'],
+  text: ['contains', 'allWords', 'startsWith', 'equals'],
+  custom: ['contains', 'allWords', 'startsWith', 'equals'],
+  time: ['contains', 'allWords', 'startsWith', 'equals'],
+  email: ['contains', 'allWords', 'startsWith', 'equals'],
+  url: ['contains', 'allWords', 'startsWith', 'equals'],
+  phone: ['contains', 'allWords', 'startsWith', 'equals'],
   number: ['eq', 'gt', 'lt', 'between'],
   integer: ['eq', 'gt', 'lt', 'between'],
   currency: ['eq', 'gt', 'lt', 'between'],

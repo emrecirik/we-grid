@@ -57,6 +57,7 @@ describe('we-grid macro scripts', () => {
       'SORT [Total] DESC',
       'FILTER [City] = "Ist""anbul"',
       'FILTER [Qty] BETWEEN 2 AND 10',
+      'FILTER [Name] ALL WORDS "oem depo benzin"',
       'GROUP BY [City]',
       'HIGHLIGHT [Total] > 1000 GREEN BOLD ROW',
       'HIGHLIGHT ROWS WHERE [Qty] > 3 RED',
@@ -67,6 +68,7 @@ describe('we-grid macro scripts', () => {
     const first = weGridParseMacro(script).lines.map((l) => l.step);
     const again = weGridParseMacro(weGridMacroScript(first)).lines.map((l) => l.step);
     expect(again).toEqual(first);
+    expect(first[3]).toEqual({ op: 'filter', field: 'Name', operator: 'allWords', values: ['oem depo benzin'] });
   });
 
   it('reads the hyphenated strong palette colours', () => {

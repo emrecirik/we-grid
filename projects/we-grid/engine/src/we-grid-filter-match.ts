@@ -48,6 +48,9 @@ function matchesText(raw: unknown, filter: WeGridColumnFilterState, locale: { in
       return haystack.startsWith(needle);
     case 'equals':
       return haystack === needle;
+    case 'allWords':
+      // Every typed word somewhere in the value, in any order: "depo benzin" finds "benzin deposu oem"
+      return needle.split(/\s+/).every((word) => haystack.includes(word));
     case 'contains':
     default:
       return haystack.includes(needle);
