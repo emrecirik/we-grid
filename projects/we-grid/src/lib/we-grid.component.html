@@ -5,6 +5,10 @@
   [class.we-grid--clickable]="rowClick.observed || cellClick.observed"
   [class.we-grid--th-menu-hover]="headerMenuButton === 'hover'"
   [class.we-grid--striped]="stripedActive"
+  [class.we-grid--vlines]="gridLines === 'vertical' || gridLines === 'both'"
+  [class.we-grid--no-hlines]="gridLines === 'vertical' || gridLines === 'none'"
+  [style.--we-grid-gridline-style]="gridLineStyle === 'solid' ? null : gridLineStyle"
+  [style.--we-grid-gridline-width]="gridLineWidth === 1 ? null : gridLineWidth + 'px'"
 >
   @if (toolbar !== 'none') {
     <div class="we-grid__toolbar">

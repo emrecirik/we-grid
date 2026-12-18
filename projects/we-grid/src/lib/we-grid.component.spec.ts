@@ -273,6 +273,39 @@ describe('WeGridComponent', () => {
     expect(hostEl.classList.contains('we-grid--comfortable')).toBeTrue();
   });
 
+  it('draws the cell borders gridLines, gridLineStyle and gridLineWidth ask for', () => {
+    fixture.detectChanges();
+    const cdr = fixture.debugElement.injector.get(ChangeDetectorRef);
+    cdr.detectChanges();
+    const cell = () => getComputedStyle(fixture.nativeElement.querySelector('.we-grid__row td') as HTMLElement);
+    const th = () => getComputedStyle(fixture.nativeElement.querySelector('.we-grid__header-row th') as HTMLElement);
+
+    // Default: a solid 1px line under each row, none between columns
+    expect(cell().borderBottomStyle).toBe('solid');
+    expect(cell().borderBottomWidth).toBe('1px');
+    expect(cell().borderRightStyle).toBe('none');
+
+    component.gridLines = 'both';
+    component.gridLineStyle = 'dotted';
+    component.gridLineWidth = 3;
+    cdr.detectChanges();
+    expect(cell().borderBottomStyle).toBe('dotted');
+    expect(cell().borderBottomWidth).toBe('3px');
+    expect(cell().borderRightStyle).toBe('dotted');
+    expect(cell().borderRightWidth).toBe('3px');
+    expect(th().borderRightWidth).toBe('3px');
+
+    component.gridLines = 'vertical';
+    cdr.detectChanges();
+    expect(cell().borderRightStyle).toBe('dotted');
+    expect(cell().borderBottomColor).toBe('rgba(0, 0, 0, 0)');
+
+    component.gridLines = 'none';
+    cdr.detectChanges();
+    expect(cell().borderRightStyle).toBe('none');
+    expect(cell().borderBottomColor).toBe('rgba(0, 0, 0, 0)');
+  });
+
   // ─── Selection ───────────────────────────────────────────────────────
   it("with selectable='single', selecting a new row should clear the previous selection", () => {
     fixture.componentRef.setInput('selectable', 'single');

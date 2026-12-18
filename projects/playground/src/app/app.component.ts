@@ -23,6 +23,8 @@ import {
   WeGridSortChange,
   WeGridTreeInfo,
   WeGridFormatRule,
+  WeGridLines,
+  WeGridLineStyle,
   WeSheetComponent,
   WeSheetData
 } from 'we-grid-angular';
@@ -554,6 +556,9 @@ export class AppComponent {
     { field: 'level', header: 'Level', width: 110, formula: '=IF([Total] > 2000, "High", IF([Total] > 500, "Mid", "Low"))' }
   ];
   sheetData = ALL_PRODUCTS.slice(0, 24).map((p, i) => ({ ...p, qty: (i * 7) % 23 }));
+  sheetGridLines: WeGridLines = 'both';
+  sheetGridLineStyle: WeGridLineStyle = 'solid';
+  sheetGridLineWidth = 1;
   sheetRules: WeGridFormatRule[] = [
     { id: 'r1', field: 'total', type: 'dataBar', color: 'blue' },
     { id: 'r2', field: 'qty', type: 'condition', operator: 'eq', value: 0, style: { fill: 'red', color: 'red' }, applyTo: 'row' },

@@ -63,6 +63,9 @@
 | `groupSummaryPosition` *(0.7.0)* | `'header' \| 'footer' \| 'both'` | `'header'` | Where group summaries appear. |
 | `groupAutoSummary` *(0.7.0)* | `boolean` | `false` | Every numeric column adds up per group without a summary of its own. |
 | `striped` *(0.9.0)* | `boolean` | `false` | Zebra rows, tinted with `--we-grid-stripe-bg`. With `formatting` on, the user's own choice is saved and wins — see [formatting.md](formatting.md). |
+| `gridLines` *(0.64.0)* | `'horizontal' \| 'vertical' \| 'both' \| 'none'` | `'horizontal'` | Cell borders, like spreadsheet gridlines: a line under every row, between every column, around every cell, or none. Header, filter, summary and group-footer cells take the vertical lines too. Colour: `--we-grid-gridline-color` — see [theming.md](theming.md#cell-borders-0640). |
+| `gridLineStyle` *(0.64.0)* | `'solid' \| 'dashed' \| 'dotted'` | `'solid'` | How the cell borders are drawn. |
+| `gridLineWidth` *(0.64.0)* | `number` | `1` | Thickness of the cell borders in pixels — 1 thin, 2 medium, 3 thick. |
 | `formatting` *(0.9.0)* | `boolean` | `false` | Adds **Format…** (cell style, conditional rules, colour scales, data bars) and **Zebra rows** to the column menu; saved with the layout and views — see [formatting.md](formatting.md). |
 | `formatRules` *(0.9.0)* | `WeGridFormatRule[]` | `[]` | Conditional formatting the grid starts with. Replaced by the user's list once they edit the rules. |
 | `allowFormulaColumns` *(0.9.0)* | `boolean` | `false` | Adds **Add formula column…** to the column menu: the user's own Excel-formula columns, saved with the layout and views — see [formulas.md](formulas.md). |
@@ -375,6 +378,7 @@ Several sheets behind tabs — inputs `workbookKey`, `store` (0.51.0), `data` (`
 - `WeGridAlign` = `'start' | 'center' | 'end'`
 - `WeGridPinned` = `'left' | 'right' | null`
 - `WeGridDensity` = `'comfortable' | 'normal' | 'compact'`
+- `WeGridLines` = `'horizontal' | 'vertical' | 'both' | 'none'`, `WeGridLineStyle` = `'solid' | 'dashed' | 'dotted'` *(0.64.0)*
 - `WeGridSortDirection` = `'asc' | 'desc' | null`
 - `WeGridSummaryFunction` = `'sum' | 'count' | 'avg' | 'min' | 'max' | 'none'`
 - `WeGridHeaderFilterMode` = `'operator' | 'checklist'` — what the header funnel icon opens

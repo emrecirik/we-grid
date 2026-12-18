@@ -30,6 +30,12 @@ export type WeGridPinned = 'left' | 'right' | null;
 /** Grid density mode — determines row height */
 export type WeGridDensity = 'comfortable' | 'normal' | 'compact';
 
+/** Which cell borders the grid draws between data cells (`gridLines`) */
+export type WeGridLines = 'horizontal' | 'vertical' | 'both' | 'none';
+
+/** How the cell borders are drawn (`gridLineStyle`) */
+export type WeGridLineStyle = 'solid' | 'dashed' | 'dotted';
+
 
 /** Subtotal (summary row) function — a column with 'none' does not participate in the summary row */
 export type WeGridSummaryFunction = 'sum' | 'count' | 'avg' | 'min' | 'max' | 'none';

@@ -58,6 +58,18 @@ when your `rowClass` sets them. See [cell-templates.md](cell-templates.md#colour
 | `--we-grid-row-bg` | Background of every cell of the row, pinned and sticky cells included (keeps them opaque) |
 | `--we-grid-row-accent` | A 3px stripe on the row's first visible cell |
 
+### Cell borders (0.64.0)
+
+The lines `gridLines` draws between data cells. The theme file doesn't declare them: without your
+value the colour falls back to `--we-grid-border-color`, and the width and style come from the
+`gridLineWidth` / `gridLineStyle` inputs, which write them on the grid's root element.
+
+| Variable | Used for |
+|---|---|
+| `--we-grid-gridline-color` | Colour of the cell borders — set it for gridlines darker than the header and dividers |
+| `--we-grid-gridline-width` | Thickness (`gridLineWidth`, default `1px`) |
+| `--we-grid-gridline-style` | `solid`, `dashed` or `dotted` (`gridLineStyle`, default `solid`) |
+
 ### Written by the grid (0.7.0)
 
 | Variable | |

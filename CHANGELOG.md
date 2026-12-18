@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.64.0 — 2026-12-18
+
+### Added
+
+- Spreadsheet-style cell borders, all opt-in: `gridLines` picks which lines the grid draws —
+  `'horizontal'` (a line under every row, the default and what every grid had until now),
+  `'vertical'` (between every column), `'both'` (a box around every cell) or `'none'`.
+  `gridLineStyle` draws them `'solid'`, `'dashed'` or `'dotted'`, and `gridLineWidth` sets their
+  thickness in pixels. Header, filter, summary and group-footer cells take the vertical lines too, so
+  they run unbroken from the header down. The colour is a new optional variable,
+  `--we-grid-gridline-color`, which falls back to `--we-grid-border-color` — see
+  [theming.md](docs/theming.md#cell-borders-0640). New types: `WeGridLines`, `WeGridLineStyle`.
+
 ## 0.63.0 — 2026-12-05
 
 ### Added

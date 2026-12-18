@@ -378,12 +378,36 @@
       <code>[allowFormulaColumns]="true"</code> adds <em>Add formula column…</em>. Total and Level are
       <code>formula</code> columns; the rules give a data bar, a colour scale and a row highlight.
     </p>
+    <p>
+      Cell borders (<code>gridLines</code>):
+      <select [value]="sheetGridLines" (change)="sheetGridLines = $any($event.target).value">
+        <option value="horizontal">horizontal</option>
+        <option value="vertical">vertical</option>
+        <option value="both">both</option>
+        <option value="none">none</option>
+      </select>
+      <code>gridLineStyle</code>:
+      <select [value]="sheetGridLineStyle" (change)="sheetGridLineStyle = $any($event.target).value">
+        <option value="solid">solid</option>
+        <option value="dashed">dashed</option>
+        <option value="dotted">dotted</option>
+      </select>
+      <code>gridLineWidth</code>:
+      <select [value]="sheetGridLineWidth" (change)="sheetGridLineWidth = +$any($event.target).value">
+        <option value="1">1px</option>
+        <option value="2">2px</option>
+        <option value="3">3px</option>
+      </select>
+    </p>
     <we-grid
       gridKey="playground-sheet"
       [columns]="sheetColumns"
       [data]="sheetData"
       trackByField="id"
       [striped]="true"
+      [gridLines]="sheetGridLines"
+      [gridLineStyle]="sheetGridLineStyle"
+      [gridLineWidth]="sheetGridLineWidth"
       [formatting]="true"
       [formatRules]="sheetRules"
       [allowFormulaColumns]="true"

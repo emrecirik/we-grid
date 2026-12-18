@@ -59,6 +59,8 @@ import {
   WeGridCellContext,
   WeGridColumnDef,
   WeGridDensity,
+  WeGridLines,
+  WeGridLineStyle,
   WeGridHeaderContext,
   WeGridHeaderFilterMode,
   WeGridSortDirection,
@@ -573,6 +575,16 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   @Input() autoFitColumns = true;
   /** Zebra rows — every other row tinted with `--we-grid-stripe-bg`. With `formatting` on the user can switch it from the menu. */
   @Input() striped = false;
+  /**
+   * Cell borders, like a spreadsheet's gridlines: `'horizontal'` (the default) draws a line under
+   * every row, `'vertical'` one between every column, `'both'` boxes every cell and `'none'` draws
+   * none. Header, filter, summary and group-footer cells follow the vertical lines so columns line up.
+   */
+  @Input() gridLines: WeGridLines = 'horizontal';
+  /** How the cell borders are drawn. Their colour is `--we-grid-gridline-color`. */
+  @Input() gridLineStyle: WeGridLineStyle = 'solid';
+  /** Thickness of the cell borders in pixels — 1 thin, 2 medium, 3 thick */
+  @Input() gridLineWidth = 1;
   /**
    * Lets the user format the grid like a spreadsheet: a Format panel in the column menu (bold,
    * colours, conditional formatting rules, colour scales, data bars) and a Zebra rows switch. Their
