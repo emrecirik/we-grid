@@ -14,7 +14,7 @@ import {
   ViewChildren
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { WeGridDensity, WeGridSortDirection, WeGridSummaryFunction, isWeGridNumericSummaryType } from '../models/we-grid-column.model';
+import { WeGridDensity, WeGridLines, WeGridLineStyle, WeGridSortDirection, WeGridSummaryFunction, isWeGridNumericSummaryType } from '../models/we-grid-column.model';
 import { WeGridInternalColumn, weGridDisplayHeader } from '../models/we-grid-internal.model';
 import { WeGridMenuAction } from '../models/we-grid-menu-action.model';
 import { weGridQuickFilterOperator } from '../models/we-grid-filter.model';
@@ -58,6 +58,11 @@ export class WeGridHeaderMenuComponent implements OnInit {
   /** Offers the Format panel and the zebra switch — the grid's `formatting` input */
   @Input() formatting = false;
   @Input() striped = false;
+  /** Offers the Cell lines submenu — the grid's `gridLinesMenu` input */
+  @Input() showGridLines = false;
+  @Input() gridLines: WeGridLines = 'horizontal';
+  @Input() gridLineStyle: WeGridLineStyle = 'solid';
+  @Input() gridLineWidth = 1;
   @Input() allowFormulaColumns = false;
 
   @Output() action = new EventEmitter<WeGridMenuAction>();
@@ -66,6 +71,23 @@ export class WeGridHeaderMenuComponent implements OnInit {
 
   columnsOpen = false;
   densityOpen = false;
+  gridLinesOpen = false;
+  readonly gridLineOptions: { value: WeGridLines; label: keyof WeGridLocale }[] = [
+    { value: 'none', label: 'gridLinesNone' },
+    { value: 'horizontal', label: 'gridLinesHorizontal' },
+    { value: 'vertical', label: 'gridLinesVertical' },
+    { value: 'both', label: 'gridLinesBoth' }
+  ];
+  readonly gridLineStyleOptions: { value: WeGridLineStyle; label: keyof WeGridLocale }[] = [
+    { value: 'solid', label: 'gridLineSolid' },
+    { value: 'dashed', label: 'gridLineDashed' },
+    { value: 'dotted', label: 'gridLineDotted' }
+  ];
+  readonly gridLineWidthOptions: { value: number; label: keyof WeGridLocale }[] = [
+    { value: 1, label: 'gridLineThin' },
+    { value: 2, label: 'gridLineMedium' },
+    { value: 3, label: 'gridLineThick' }
+  ];
   pinOpen = false;
   summaryOpen = false;
   renaming = false;

@@ -485,4 +485,28 @@
       [cellSelection]="true"
     ></we-grid>
   </section>
+
+  <section class="demo">
+    <h2>19. Rows of different heights (<code>virtualScroll</code> + details)</h2>
+    <p class="demo__hint">
+      1,600 rows whose wrapped notes make them 1 to 6 lines tall, each with a 300px detail. Open a few details and
+      wheel through: every row and detail is laid out at its own measured height, so nothing jumps. The column menu's
+      <em>Cell lines</em> submenu switches the borders and is saved with the layout.
+    </p>
+    <we-grid
+      gridKey="playground-notes"
+      [columns]="notesColumns"
+      [data]="notesData"
+      trackByField="id"
+      [virtualScroll]="true"
+      [maxHeight]="420"
+      [expandable]="true"
+      [detailSticky]="true"
+      detailMount="whileOpen"
+    >
+      <ng-template weGridRowDetail [weGridRowDetailRowsOf]="notesData" let-row>
+        <div style="height: 300px; padding: 12px">Comments of row {{ row.id }}</div>
+      </ng-template>
+    </we-grid>
+  </section>
 </div>

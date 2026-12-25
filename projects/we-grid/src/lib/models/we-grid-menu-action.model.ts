@@ -1,4 +1,4 @@
-import { WeGridDensity, WeGridPinned, WeGridSortDirection, WeGridSummaryFunction } from './we-grid-column.model';
+import { WeGridDensity, WeGridLines, WeGridLineStyle, WeGridPinned, WeGridSortDirection, WeGridSummaryFunction } from './we-grid-column.model';
 
 export type WeGridMenuAction =
   | { type: 'hide-column'; field: string }
@@ -27,6 +27,9 @@ export type WeGridMenuAction =
   // ─── Formatting (shown when formatting=true) ───
   | { type: 'format'; field: string }
   | { type: 'toggle-striped' }
+  | { type: 'set-grid-lines'; value: WeGridLines }
+  | { type: 'set-grid-line-style'; value: WeGridLineStyle }
+  | { type: 'set-grid-line-width'; value: number }
   // ─── User formula columns (shown when allowFormulaColumns=true) ───
   | { type: 'add-formula-column' }
   | { type: 'edit-formula-column'; field: string }

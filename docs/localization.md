@@ -343,3 +343,9 @@ parser's own messages are English too.
 ## Keys added in 0.17.0
 
 - `sheetFillHandle`, `sheetFillSeries`, `sheetList`, `sheetListHint`, `sheetListRemove`, `sheetListInvalid`, `sheetListOpen`
+
+## Keys added in 0.65.0
+
+- Cell lines submenu (`gridLinesMenu` input): `gridLines`, `gridLinesNone`, `gridLinesHorizontal`,
+  `gridLinesVertical`, `gridLinesBoth`, `gridLineSolid`, `gridLineDashed`, `gridLineDotted`,
+  `gridLineThin`, `gridLineMedium`, `gridLineThick`

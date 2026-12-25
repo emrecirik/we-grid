@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
-import { WeGridColumnType, WeGridDensity, WeGridPinned, WeGridSortDirection, WeGridSummaryFunction } from './we-grid-column.model';
+import { WeGridColumnType, WeGridDensity, WeGridLines, WeGridLineStyle, WeGridPinned, WeGridSortDirection, WeGridSummaryFunction } from './we-grid-column.model';
 import { WeGridSavedView } from './we-grid-view.model';
 import { WeGridCellStyle, WeGridFormatRule } from './we-grid-format.model';
 import { WeGridMacro } from './we-grid-macro.model';
@@ -52,6 +52,10 @@ export interface WeGridLayout {
   filterRowVisible?: boolean;
   /** Zebra rows switched on or off by the user — absent means the grid's `striped` input decides */
   striped?: boolean;
+  /** Cell borders picked by the user from the menu — absent means the grid's inputs decide */
+  gridLines?: WeGridLines;
+  gridLineStyle?: WeGridLineStyle;
+  gridLineWidth?: number;
   /** The user's conditional formatting rules — absent means the grid's `formatRules` input applies */
   formatRules?: WeGridFormatRule[];
   /** Formula columns the user added from the column menu (`allowFormulaColumns`) */

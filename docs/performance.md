@@ -221,8 +221,11 @@ virtually like any grouped grid.
 
 ## Limits today
 
-- Rows of very different heights (wrapped text, open details) make the scrollbar approximate
-  under virtual scrolling; the rows themselves are always right.
+- Under virtual scrolling, rows not drawn yet count at the height of the first rows measured (or
+  `rowHeight`); with rows of very different heights the scrollbar is approximate until they have
+  been drawn once. Drawn rows and open details are laid out at their measured height (0.65.0), so
+  the content itself never jumps. A `dataSource` of more than 4 million items lays every item out
+  at that height.
 - Under `virtualColumns` a header cell is sized border included (`box-sizing: border-box`), so
   columns are 1px narrower inside than without it.
 - Under `virtualColumns`, tabbing through headers or cells relies on the browser's scroll event to

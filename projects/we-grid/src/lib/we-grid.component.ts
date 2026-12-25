@@ -128,7 +128,7 @@ import {
 import { mergeGridLayout, toColumnLayout } from './services/we-grid-layout-merge';
 import { weGridCompareGroupValues, weGridCompareSortValues, weGridSortedIndices } from './services/we-grid-sort.util';
 import { WeGridDataPage, WeGridDataRequest, WeGridDataSource, WeGridGroupNode } from './models/we-grid-data-source.model';
-import { WE_GRID_DEFAULT_ROW_PX, WE_GRID_MAX_SCROLL_PX, weGridPosForScrollTop, weGridVirtualWindow } from './services/we-grid-virtual.util';
+import { WE_GRID_DEFAULT_ROW_PX, WE_GRID_MAX_SCROLL_PX, WeGridVirtualHeights } from './services/we-grid-virtual.util';
 import {
   applyWeGridFilters,
   weGridFilterChipLabel,
@@ -586,6 +586,12 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   /** Thickness of the cell borders in pixels — 1 thin, 2 medium, 3 thick */
   @Input() gridLineWidth = 1;
   /**
+   * Offers a Cell lines submenu in the column menu, where the user picks the lines, their style and
+   * thickness. The choice is saved with the layout and with saved views; Reset layout goes back to
+   * the inputs above.
+   */
+  @Input() gridLinesMenu = true;
+  /**
    * Lets the user format the grid like a spreadsheet: a Format panel in the column menu (bold,
    * colours, conditional formatting rules, colour scales, data bars) and a Zebra rows switch. Their
    * choices are saved with the layout and with saved views.
@@ -714,6 +720,8 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   density: WeGridDensity = 'normal';
   /** The user's zebra choice and rules — undefined until they make one, so the inputs decide */
   private userStriped: boolean | undefined;
+  /** Cell borders the user picked from the menu — empty means the inputs decide */
+  private userGridLines: Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'> = {};
   private userFormatRules: WeGridFormatRule[] | undefined;
   /** Formula columns the user added — see allowFormulaColumns */
   userFormulaColumns: WeGridFormulaColumn[] = [];
@@ -785,8 +793,14 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   /** Heights of the spacer rows standing in for the items above and below `visibleItems` */
   virtualPadTop = 0;
   virtualPadBottom = 0;
-  /** Measured average px per item; 0 until the first rows are in the DOM */
-  private virtualItemPx = 0;
+  /** Average px of the first measured data rows — the height assumed for items not drawn yet; 0 until then */
+  private virtualEstimatePx = 0;
+  /** Each item's top edge, from measured heights where known and the estimate elsewhere */
+  private readonly virtualHeights = new WeGridVirtualHeights();
+  /** Measured item heights (a row with its detail row) by track key — survives sorting and filtering */
+  private virtualMeasured = new Map<unknown, number>();
+  /** `renderItems` changed since `virtualHeights` was laid out */
+  private virtualHeightsStale = true;
   /** Scroll position in unscaled px — differs from scrollTop once the list outgrows WE_GRID_MAX_SCROLL_PX */
   private virtualPos = 0;
   /** One stable track token per group key, so a group header keeps its DOM across refreshes */
@@ -1250,6 +1264,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       // Another table: its own saved layout, user formatting, formula columns, macros and views apply.
       // shortcut: a layout save still pending from the old key lands under the new one; flush the debounce if that ever matters
       this.userStriped = undefined;
+      this.userGridLines = {};
       this.userFormatRules = undefined;
       this.userFormulaColumns = [];
       this.userMacros = [];
@@ -1391,6 +1406,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
         if (merged.density) this.density = merged.density;
         this.filterRowVisible = merged.filterRowVisible ?? false;
         this.userStriped = merged.striped;
+        this.userGridLines = merged.gridLines;
         this.userFormatRules = merged.formatRules;
         if (merged.formulaColumns?.length) this.applyFormulaColumns(merged.formulaColumns, saved);
         this.userMacros = merged.macros ?? [];
@@ -1611,6 +1627,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       columns: toColumnLayout(this.internalColumns, this.columnDefs),
       filterRowVisible: this.filterRowVisible,
       ...(this.userStriped !== undefined ? { striped: this.userStriped } : {}),
+      ...this.userGridLines,
       ...(this.userFormatRules ? { formatRules: this.userFormatRules } : {}),
       ...(this.userFormulaColumns.length ? { formulaColumns: this.userFormulaColumns } : {}),
       ...(this.userMacros.length ? { macros: this.userMacros } : {})
@@ -1756,6 +1773,18 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   // ─── Formatting ────────────────────────────────────────────────────────
   get stripedActive(): boolean {
     return this.userStriped ?? this.striped;
+  }
+
+  get gridLinesActive(): WeGridLines {
+    return this.userGridLines.gridLines ?? this.gridLines;
+  }
+
+  get gridLineStyleActive(): WeGridLineStyle {
+    return this.userGridLines.gridLineStyle ?? this.gridLineStyle;
+  }
+
+  get gridLineWidthActive(): number {
+    return this.userGridLines.gridLineWidth ?? this.gridLineWidth;
   }
 
   get activeFormatRules(): WeGridFormatRule[] {
@@ -3187,6 +3216,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
 
   private rebuildRenderItems(): void {
     this.layoutRenderItems();
+    this.virtualHeightsStale = true;
     this.updateVirtualWindow();
     if (this.virtualActive) this.scheduleVirtualMeasure();
   }
@@ -3235,7 +3265,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
 
   // ─── Virtual scrolling ─────────────────────────────────────────────
   private get virtualRowPx(): number {
-    return this.rowHeight || this.virtualItemPx || WE_GRID_DEFAULT_ROW_PX;
+    return this.rowHeight || this.virtualEstimatePx || WE_GRID_DEFAULT_ROW_PX;
   }
 
   private get virtualViewportPx(): number {
@@ -3265,7 +3295,9 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       this.virtualStart = this.virtualPadTop = this.virtualPadBottom = 0;
       return;
     }
-    const win = weGridVirtualWindow(this.virtualCount, this.virtualRowPx, this.virtualPos, this.virtualViewportPx);
+    const heights = this.virtualHeights;
+    if (this.virtualHeightsStale || heights.count !== this.virtualCount || heights.estimate !== this.virtualRowPx) this.resetVirtualHeights();
+    const win = heights.window(this.virtualPos, this.virtualViewportPx);
     this.virtualPos = win.pos;
     this.virtualScrollTop = win.scrollTop;
     if (this.dataSource) {
@@ -3318,17 +3350,67 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     this.ownScrollTop = area.scrollTop;
   }
 
-  /** Average height of the rendered items — detail rows count towards their row */
-  private measureVirtualItems(): void {
+  /** Lays `virtualHeights` out for the current items, keeping the heights measured before */
+  private resetVirtualHeights(): void {
+    this.virtualHeightsStale = false;
+    const previous = this.virtualMeasured;
+    const measured = (this.virtualMeasured = new Map());
+    // A source's items are fetched by position, so there is nothing to carry over between queries
+    const items = this.dataSource || previous.size === 0 ? null : this.renderItems;
+    this.virtualHeights.reset(
+      this.virtualCount,
+      this.virtualRowPx,
+      items
+        ? (i) => {
+            const px = previous.get(items[i].trackKey);
+            if (px !== undefined) measured.set(items[i].trackKey, px);
+            return px;
+          }
+        : undefined
+    );
+  }
+
+  /**
+   * Measures the drawn items — a row together with its detail row — into `virtualHeights`, then
+   * moves `virtualPos` so that the item at the top of the viewport stays where it is on screen: a
+   * height change above it shifts the position by the same amount, one below it changes nothing.
+   * Placeholders of rows still on their way are left out. Returns whether a height changed.
+   */
+  private measureVirtualItems(): boolean {
     const body = this.scrollAreaRef?.nativeElement.querySelector<HTMLElement>('.we-grid__table > tbody:not(.we-grid__pinned-body)');
-    if (this.rowHeight || !body || this.visibleItems.length === 0) return;
-    // Placeholders of rows still on their way are left out: their height would pull the average
-    // back and forth with every block that arrives
-    const items = this.visibleItems.filter((item) => item.kind !== 'pending').length;
-    if (items === 0) return;
-    let px = this.showDraftRow ? -((body.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0) : 0;
-    body.querySelectorAll<HTMLElement>(':scope > tr:not(.we-grid__virtual-pad):not(.we-grid__skeleton-row)').forEach((tr) => (px += tr.offsetHeight));
-    if (px > 0) this.virtualItemPx = px / items;
+    if (!body || this.visibleItems.length === 0) return false;
+    const itemPx: number[] = [];
+    const rowPx: number[] = [];
+    for (const tr of Array.from(body.children) as HTMLElement[]) {
+      if (tr.classList.contains('we-grid__virtual-pad') || (this.showDraftRow && tr === body.firstElementChild)) continue;
+      const px = tr.getBoundingClientRect().height;
+      if (tr.classList.contains('we-grid__detail-row')) {
+        if (itemPx.length > 0) itemPx[itemPx.length - 1] += px;
+      } else {
+        itemPx.push(px);
+        rowPx.push(px);
+      }
+    }
+    // Not the item list (the first-load skeleton): nothing to measure
+    if (itemPx.length !== this.visibleItems.length) return false;
+    const heights = this.virtualHeights;
+    if (!this.rowHeight && !this.virtualEstimatePx) {
+      // Detail rows stay out of the estimate: one open detail would stretch every row not drawn yet
+      const dataRows = rowPx.filter((px, j) => px > 0 && this.visibleItems[j].kind === 'row');
+      if (dataRows.length === 0) return false;
+      this.virtualEstimatePx = dataRows.reduce((sum, px) => sum + px, 0) / dataRows.length;
+      this.resetVirtualHeights();
+    }
+    const anchor = heights.indexAt(this.virtualPos);
+    const anchorOffset = this.virtualPos - heights.offset(anchor);
+    let changed = false;
+    this.visibleItems.forEach((item, j) => {
+      if (item.kind === 'pending' || !(itemPx[j] > 0)) return;
+      if (!this.dataSource) this.virtualMeasured.set(item.trackKey, itemPx[j]);
+      if (heights.set(this.virtualStart + j, itemPx[j])) changed = true;
+    });
+    if (changed) this.virtualPos = heights.offset(anchor) + anchorOffset;
+    return changed;
   }
 
   private readonly onVirtualScroll = (): void => {
@@ -3339,7 +3421,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       return;
     }
     this.ownScrollTop = null;
-    this.virtualPos = weGridPosForScrollTop(this.virtualCount, this.virtualRowPx, area.scrollTop, this.virtualViewportPx);
+    this.virtualPos = this.virtualHeights.posForScrollTop(area.scrollTop, this.virtualViewportPx);
     this.renderVirtualWindow();
   };
 
@@ -3350,7 +3432,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   private readonly onVirtualWheel = (event: WheelEvent): void => {
     const area = this.scrollAreaRef?.nativeElement;
     const rowPx = this.virtualRowPx;
-    if (!this.virtualActive || !area || this.virtualCount * rowPx <= WE_GRID_MAX_SCROLL_PX) return;
+    if (!this.virtualActive || !area || this.virtualHeights.total <= WE_GRID_MAX_SCROLL_PX) return;
     if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? rowPx : event.deltaMode === 2 ? this.virtualViewportPx : 1;
@@ -3362,25 +3444,28 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   private renderVirtualWindow(): void {
     this.updateVirtualWindow();
     this.cdr.detectChanges();
-    const before = this.virtualItemPx;
-    this.measureVirtualItems();
-    // Rows taller or shorter than estimated: lay out again once, with the measured height
-    if (Math.abs(before - this.virtualItemPx) > 0.5) {
+    // Items taller or shorter than estimated: lay out again with their heights, which can bring
+    // new items into the window — a few passes settle it
+    let measured = false;
+    for (let pass = 0; pass < 3 && this.measureVirtualItems(); pass++) {
+      measured = true;
       this.updateVirtualWindow();
       this.cdr.detectChanges();
     }
+    if (measured) this.syncVirtualScrollTop();
   }
 
   /** Scrolls a virtual grid so that the item is in the DOM, near the middle of the viewport */
   private revealVirtualItem(key: unknown): void {
     const index = this.renderItems.findIndex((item) => item.kind === 'row' && this.rowKey(item.row) === key);
     if (!this.virtualActive || index === -1) return;
-    this.virtualPos = index * this.virtualRowPx - this.virtualViewportPx / 2;
+    this.virtualPos = this.virtualHeights.offset(index) - this.virtualViewportPx / 2;
     this.renderVirtualWindow();
     this.syncVirtualScrollTop();
   }
 
   private virtualResizeObserver: ResizeObserver | null = null;
+  private virtualMeasureFrame = 0;
 
   private bindVirtualScroll(): void {
     const area = this.scrollAreaRef?.nativeElement;
@@ -3390,12 +3475,26 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       area.addEventListener('wheel', this.onVirtualWheel, { passive: false });
       if (typeof ResizeObserver !== 'undefined') {
         let height = area.clientHeight;
-        this.virtualResizeObserver = new ResizeObserver(() => {
-          if (!this.virtualActive || area.clientHeight === height) return;
+        this.virtualResizeObserver = new ResizeObserver((entries) => {
+          if (!this.virtualActive) return;
+          if (entries.some((entry) => entry.target !== area)) {
+            // An item grew or shrank on its own (a detail row loading its content). Measured on the
+            // next frame: changing the layout inside this callback would loop the observer.
+            cancelAnimationFrame(this.virtualMeasureFrame);
+            this.virtualMeasureFrame = requestAnimationFrame(() => {
+              if (!this.virtualActive || !this.measureVirtualItems()) return;
+              this.updateVirtualWindow();
+              this.cdr.detectChanges();
+              this.syncVirtualScrollTop();
+            });
+          }
+          if (area.clientHeight === height) return;
           height = area.clientHeight;
           this.renderVirtualWindow();
         });
         this.virtualResizeObserver.observe(area);
+        const body = area.querySelector('.we-grid__table > tbody:not(.we-grid__pinned-body)');
+        if (body) this.virtualResizeObserver.observe(body);
       }
     });
   }
@@ -3406,6 +3505,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     area?.removeEventListener('wheel', this.onVirtualWheel);
     this.virtualResizeObserver?.disconnect();
     this.virtualResizeObserver = null;
+    cancelAnimationFrame(this.virtualMeasureFrame);
   }
 
   // ─── Data source ───────────────────────────────────────────────────
@@ -4769,6 +4869,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       ...(this.groupFields.length > 1 ? { groupFields: [...this.groupFields] } : {}),
       filterRowVisible: this.filterRowVisible,
       ...(this.formatting ? { striped: this.stripedActive, formatRules: [...this.activeFormatRules] } : {}),
+      ...(this.gridLinesMenu ? { gridLines: this.gridLinesActive, gridLineStyle: this.gridLineStyleActive, gridLineWidth: this.gridLineWidthActive } : {}),
       ...(this.userFormulaColumns.length ? { formulaColumns: [...this.userFormulaColumns] } : {})
     };
   }
@@ -4810,6 +4911,9 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     if (view.density) this.density = view.density;
     if (view.filterRowVisible !== undefined) this.filterRowVisible = view.filterRowVisible;
     if (view.striped !== undefined) this.userStriped = view.striped;
+    if (view.gridLines !== undefined) this.userGridLines = { ...this.userGridLines, gridLines: view.gridLines };
+    if (view.gridLineStyle !== undefined) this.userGridLines = { ...this.userGridLines, gridLineStyle: view.gridLineStyle };
+    if (view.gridLineWidth !== undefined) this.userGridLines = { ...this.userGridLines, gridLineWidth: view.gridLineWidth };
     if (view.formatRules) this.userFormatRules = view.formatRules;
 
     const filtersBefore = this.activeFilterSignature();
@@ -5836,6 +5940,10 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     componentRef.setInput('formatting', this.formatting);
     componentRef.setInput('allowFormulaColumns', this.allowFormulaColumns);
     componentRef.setInput('striped', this.stripedActive);
+    componentRef.setInput('showGridLines', this.gridLinesMenu);
+    componentRef.setInput('gridLines', this.gridLinesActive);
+    componentRef.setInput('gridLineStyle', this.gridLineStyleActive);
+    componentRef.setInput('gridLineWidth', this.gridLineWidthActive);
     componentRef.setInput('groupField', this.groupField);
     componentRef.setInput('groupFields', this.groupFields);
     componentRef.setInput('cellValue', cellCtx?.value);
@@ -5994,6 +6102,15 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       case 'toggle-striped':
         this.userStriped = !this.stripedActive;
         break;
+      case 'set-grid-lines':
+        this.userGridLines = { ...this.userGridLines, gridLines: action.value };
+        break;
+      case 'set-grid-line-style':
+        this.userGridLines = { ...this.userGridLines, gridLineStyle: action.value };
+        break;
+      case 'set-grid-line-width':
+        this.userGridLines = { ...this.userGridLines, gridLineWidth: action.value };
+        break;
       case 'format':
         this.formatPanelField = action.field;
         this.cdr.markForCheck();
@@ -6065,6 +6182,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     this.internalColumns = merged.columns;
     this.density = 'normal';
     this.userStriped = undefined;
+    this.userGridLines = {};
     this.userFormatRules = undefined;
     this.userFormulaColumns = [];
     this.clearFormulaValues();

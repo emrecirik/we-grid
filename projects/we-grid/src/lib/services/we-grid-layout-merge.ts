@@ -14,6 +14,16 @@ import { weGridSanitizeCellStyle, weGridSanitizeFormatRules } from './we-grid-fo
 import { weGridSanitizeMacros } from './we-grid-macro.util';
 import { WeGridMacro } from '../models/we-grid-macro.model';
 
+/** The cell border settings of a stored layout or a shared view — anything unknown is dropped */
+export function weGridSanitizeGridLines(input: Record<string, unknown>): Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'> {
+  const out: Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'> = {};
+  const { gridLines, gridLineStyle, gridLineWidth } = input;
+  if (gridLines === 'horizontal' || gridLines === 'vertical' || gridLines === 'both' || gridLines === 'none') out.gridLines = gridLines;
+  if (gridLineStyle === 'solid' || gridLineStyle === 'dashed' || gridLineStyle === 'dotted') out.gridLineStyle = gridLineStyle;
+  if (gridLineWidth === 1 || gridLineWidth === 2 || gridLineWidth === 3) out.gridLineWidth = gridLineWidth;
+  return out;
+}
+
 /** Default column width used when the developer doesn't supply `width` and it isn't in the saved layout either */
 export const WE_GRID_DEFAULT_COLUMN_WIDTH = 150;
 
@@ -24,6 +34,7 @@ export interface WeGridMergedLayout<T> {
   pageSize: number | undefined;
   filterRowVisible: boolean | undefined;
   striped: boolean | undefined;
+  gridLines: Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'>;
   formatRules: WeGridFormatRule[] | undefined;
   formulaColumns: WeGridFormulaColumn[] | undefined;
   macros: WeGridMacro[] | undefined;
@@ -142,6 +153,7 @@ export function mergeGridLayout<T>(
     pageSize: useSaved ? saved?.pageSize : undefined,
     filterRowVisible: useSaved ? saved?.filterRowVisible : undefined,
     striped: useSaved ? saved?.striped : undefined,
+    gridLines: useSaved && saved ? weGridSanitizeGridLines(saved as unknown as Record<string, unknown>) : {},
     formatRules: useSaved && saved?.formatRules ? weGridSanitizeFormatRules(saved.formatRules) : undefined,
     formulaColumns: useSaved && saved?.formulaColumns ? weGridSanitizeFormulaColumns(saved.formulaColumns) : undefined,
     // Macros are tools, not layout — a layoutVersion bump keeps them

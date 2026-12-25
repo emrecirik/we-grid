@@ -234,6 +234,18 @@ export interface WeGridLocale {
   /** Title of the format panel — `header` is the column's header text */
   formatPanelTitle: (header: string) => string;
   stripedRows: string;
+  /** Cell lines submenu (0.65.0) — which borders, how they are drawn and how thick */
+  gridLines: string;
+  gridLinesNone: string;
+  gridLinesHorizontal: string;
+  gridLinesVertical: string;
+  gridLinesBoth: string;
+  gridLineSolid: string;
+  gridLineDashed: string;
+  gridLineDotted: string;
+  gridLineThin: string;
+  gridLineMedium: string;
+  gridLineThick: string;
   formatCellStyle: string;
   formatBold: string;
   formatItalic: string;
@@ -680,6 +692,17 @@ export const weGridLocaleEn: WeGridLocale = {
   formatColumn: 'Format…',
   formatPanelTitle: (header) => `Format “${header}”`,
   stripedRows: 'Zebra rows',
+  gridLines: 'Cell lines',
+  gridLinesNone: 'None',
+  gridLinesHorizontal: 'Horizontal',
+  gridLinesVertical: 'Vertical',
+  gridLinesBoth: 'Both',
+  gridLineSolid: 'Solid',
+  gridLineDashed: 'Dashed',
+  gridLineDotted: 'Dotted',
+  gridLineThin: 'Thin',
+  gridLineMedium: 'Medium',
+  gridLineThick: 'Thick',
   formatCellStyle: 'Cell style',
   formatBold: 'Bold',
   formatItalic: 'Italic',
@@ -1115,6 +1138,17 @@ export const weGridLocaleTr: WeGridLocale = {
   formatColumn: 'Biçimlendir…',
   formatPanelTitle: (header) => `“${header}” Biçimi`,
   stripedRows: 'Zebra Satırlar',
+  gridLines: 'Hücre çizgileri',
+  gridLinesNone: 'Yok',
+  gridLinesHorizontal: 'Yatay',
+  gridLinesVertical: 'Dikey',
+  gridLinesBoth: 'Her ikisi',
+  gridLineSolid: 'Düz',
+  gridLineDashed: 'Kesikli',
+  gridLineDotted: 'Noktalı',
+  gridLineThin: 'İnce',
+  gridLineMedium: 'Orta',
+  gridLineThick: 'Kalın',
   formatCellStyle: 'Hücre stili',
   formatBold: 'Kalın',
   formatItalic: 'İtalik',

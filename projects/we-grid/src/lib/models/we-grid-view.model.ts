@@ -1,4 +1,4 @@
-import { WeGridDensity, WeGridSortDirection } from './we-grid-column.model';
+import { WeGridDensity, WeGridLines, WeGridLineStyle, WeGridSortDirection } from './we-grid-column.model';
 import { WeGridColumnFilterState } from './we-grid-filter.model';
 import { WeGridColumnLayout, WeGridFormulaColumn } from './we-grid-layout.model';
 import { WeGridFormatRule } from './we-grid-format.model';
@@ -22,6 +22,9 @@ export interface WeGridSavedView {
   groupFields?: string[];
   filterRowVisible?: boolean;
   striped?: boolean;
+  gridLines?: WeGridLines;
+  gridLineStyle?: WeGridLineStyle;
+  gridLineWidth?: number;
   formatRules?: WeGridFormatRule[];
   formulaColumns?: WeGridFormulaColumn[];
 }

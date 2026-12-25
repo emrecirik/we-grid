@@ -276,6 +276,45 @@
     </button>
   }
 
+  @if (showGridLines) {
+    <button #menuItem type="button" role="menuitem" class="we-grid-menu__item" [attr.aria-expanded]="gridLinesOpen" (click)="gridLinesOpen = !gridLinesOpen">
+      <span class="we-grid-menu__icon" aria-hidden="true" [innerHTML]="icon('borders')"></span> {{ locale.gridLines }}
+      <span class="we-grid-menu__arrow" aria-hidden="true" [innerHTML]="icon('chevronRight')"></span>
+    </button>
+    @if (gridLinesOpen) {
+      <div class="we-grid-menu__submenu-panel" role="group" [attr.aria-label]="locale.gridLines">
+        @for (option of gridLineOptions; track option.value) {
+          <button #menuItem type="button" role="menuitemradio" class="we-grid-menu__item" [attr.aria-checked]="gridLines === option.value" (click)="emit({ type: 'set-grid-lines', value: option.value })">
+            {{ locale[option.label] }}
+            @if (gridLines === option.value) {
+              <span class="we-grid-menu__check" aria-hidden="true" [innerHTML]="icon('check')"></span>
+            }
+          </button>
+        }
+        @if (gridLines !== 'none') {
+          <div class="we-grid-menu__divider"></div>
+          @for (option of gridLineStyleOptions; track option.value) {
+            <button #menuItem type="button" role="menuitemradio" class="we-grid-menu__item" [attr.aria-checked]="gridLineStyle === option.value" (click)="emit({ type: 'set-grid-line-style', value: option.value })">
+              {{ locale[option.label] }}
+              @if (gridLineStyle === option.value) {
+                <span class="we-grid-menu__check" aria-hidden="true" [innerHTML]="icon('check')"></span>
+              }
+            </button>
+          }
+          <div class="we-grid-menu__divider"></div>
+          @for (option of gridLineWidthOptions; track option.value) {
+            <button #menuItem type="button" role="menuitemradio" class="we-grid-menu__item" [attr.aria-checked]="gridLineWidth === option.value" (click)="emit({ type: 'set-grid-line-width', value: option.value })">
+              {{ locale[option.label] }}
+              @if (gridLineWidth === option.value) {
+                <span class="we-grid-menu__check" aria-hidden="true" [innerHTML]="icon('check')"></span>
+              }
+            </button>
+          }
+        }
+      </div>
+    }
+  }
+
   <div class="we-grid-menu__divider"></div>
 
   <button #menuItem type="button" role="menuitem" class="we-grid-menu__item" [attr.aria-expanded]="densityOpen" (click)="densityOpen = !densityOpen">

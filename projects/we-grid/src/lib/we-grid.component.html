@@ -5,10 +5,10 @@
   [class.we-grid--clickable]="rowClick.observed || cellClick.observed"
   [class.we-grid--th-menu-hover]="headerMenuButton === 'hover'"
   [class.we-grid--striped]="stripedActive"
-  [class.we-grid--vlines]="gridLines === 'vertical' || gridLines === 'both'"
-  [class.we-grid--no-hlines]="gridLines === 'vertical' || gridLines === 'none'"
-  [style.--we-grid-gridline-style]="gridLineStyle === 'solid' ? null : gridLineStyle"
-  [style.--we-grid-gridline-width]="gridLineWidth === 1 ? null : gridLineWidth + 'px'"
+  [class.we-grid--vlines]="gridLinesActive === 'vertical' || gridLinesActive === 'both'"
+  [class.we-grid--no-hlines]="gridLinesActive === 'vertical' || gridLinesActive === 'none'"
+  [style.--we-grid-gridline-style]="gridLineStyleActive === 'solid' ? null : gridLineStyleActive"
+  [style.--we-grid-gridline-width]="gridLineWidthActive === 1 ? null : gridLineWidthActive + 'px'"
 >
   @if (toolbar !== 'none') {
     <div class="we-grid__toolbar">

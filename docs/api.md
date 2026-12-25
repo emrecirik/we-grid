@@ -51,7 +51,7 @@
 | `rowStateVersion` *(0.7.0)* | `unknown` | — | Any change (`!==`) re-evaluates `rowClass` and the cell templates without rebuilding them. Use a counter. |
 | `maxHeight` / `minHeight` *(0.7.0)* | `number \| string` | — | Bounds of the scroll area (px or CSS length). With `maxHeight` the grid scrolls inside itself: header and filter row stick to the top, the summary row to the bottom. |
 | `virtualScroll` *(0.56.0)* | `boolean` | `false` | Renders only the rows in view plus a few around them, so hundreds of thousands of rows (grouped, tree or flat) scroll like fifty. Needs a bounded height — `maxHeight`, or 600px when that is left out. Past 10,000,000 px of content the scrollbar is scaled and the wheel moves row by row, so the row count has no practical limit. See `docs/performance.md`. |
-| `rowHeight` *(0.56.0)* | `number` | measured | Row height in px `virtualScroll` assumes; measured from the rendered rows when left out. |
+| `rowHeight` *(0.56.0)* | `number` | measured | Row height in px `virtualScroll` assumes for rows it hasn't drawn yet; measured from the first drawn rows when left out. Since 0.65.0 every drawn row (with its open detail) is measured and laid out at its own height either way. |
 | `virtualColumns` *(0.61.1)* | `boolean` | `false` | Renders only the unpinned columns near the horizontal viewport (300px beyond each side); one empty spacer cell per side stands in for the rest, so the table keeps its width and scrollbar. Pinned columns are always rendered, and drawn header and data cells carry `aria-colindex`. For a hundred columns and more; combine with `virtualScroll` for wide and long tables. Copy, export, search and the cell range work on the data, and the arrow keys scroll a range onto a column that isn't drawn. See `docs/performance.md`. |
 | `dataSource` *(0.56.0)* | `WeGridDataSource<T> \| null` | — | Rows come from the source instead of `data`, one window at a time: sorting, filters, the checklist values and the search box go to it, virtual scrolling is on, the footer shows the count. `WeGridColumnStore` is the in-browser one (tens of millions of rows), `WeGridWorkerStore` the same in a Web Worker (from `we-grid-angular/engine`); call `refreshDataSource()` after changing it. Grouping is handed to the source's `groups()` (counts and group summaries included); trees and `scrollToRow` don't apply. See `docs/performance.md`. |
 | `footer` *(0.7.0)* | `'full' \| 'count' \| 'none'` | `'full'` | `'count'` keeps the record count without the pager, `'none'` drops the footer. A `serverSide` grid without a pager warns in dev mode. |
@@ -66,6 +66,7 @@
 | `gridLines` *(0.64.0)* | `'horizontal' \| 'vertical' \| 'both' \| 'none'` | `'horizontal'` | Cell borders, like spreadsheet gridlines: a line under every row, between every column, around every cell, or none. Header, filter, summary and group-footer cells take the vertical lines too. Colour: `--we-grid-gridline-color` — see [theming.md](theming.md#cell-borders-0640). |
 | `gridLineStyle` *(0.64.0)* | `'solid' \| 'dashed' \| 'dotted'` | `'solid'` | How the cell borders are drawn. |
 | `gridLineWidth` *(0.64.0)* | `number` | `1` | Thickness of the cell borders in pixels — 1 thin, 2 medium, 3 thick. |
+| `gridLinesMenu` *(0.65.0)* | `boolean` | `true` | A Cell lines submenu in the column menu where the user picks the lines (None / Horizontal / Vertical / Both), their style and thickness. The choice is saved with the layout and in saved views and wins over the three inputs above; Reset layout goes back to them. `false` hides the submenu. |
 | `formatting` *(0.9.0)* | `boolean` | `false` | Adds **Format…** (cell style, conditional rules, colour scales, data bars) and **Zebra rows** to the column menu; saved with the layout and views — see [formatting.md](formatting.md). |
 | `formatRules` *(0.9.0)* | `WeGridFormatRule[]` | `[]` | Conditional formatting the grid starts with. Replaced by the user's list once they edit the rules. |
 | `allowFormulaColumns` *(0.9.0)* | `boolean` | `false` | Adds **Add formula column…** to the column menu: the user's own Excel-formula columns, saved with the layout and views — see [formulas.md](formulas.md). |
@@ -152,6 +153,7 @@
   `expandAllGroups()`, `collapseAllGroups()` — see [grouping.md](grouping.md)
 - `moveColumn(col, 1 | -1 | 'first' | 'last')` — the keyboard/menu column move
 - `renderItems: WeGridRenderItem<T>[]` — the flattened list the body renders
+- Cell lines *(0.65.0)*: `gridLinesActive`, `gridLineStyleActive`, `gridLineWidthActive` — the inputs, or the user's menu choice
 - Formatting and formulas *(0.9.0)*: `stripedActive`, `activeFormatRules`, `userFormulaColumns`,
   `saveFormulaColumn(column)`, `deleteFormulaColumn(field)`, `cellValue(row, col)` (formula-aware)
 - `copyText()` *(0.12.0)* — what Ctrl+C puts on the clipboard: the selected rows with a header line,
@@ -425,6 +427,8 @@ Several sheets behind tabs — inputs `workbookKey`, `store` (0.51.0), `data` (`
 - `WeGridMacro`, `WeGridMacroStep`, `WeGridMacroLine`, `WeGridMacroError`, `WeGridMacroCommand`,
   `WeGridMacroHost`, `WeGridMacroFilterOperator` *(0.10.0)* — see [macros.md](macros.md);
   `WeGridLayout` gains `macros`
+- *(0.65.0)* `WeGridLayout` and `WeGridSavedView` gain `gridLines`, `gridLineStyle`, `gridLineWidth`;
+  `WeGridMenuAction` gains `set-grid-lines`, `set-grid-line-style`, `set-grid-line-width`
 
 ## Utilities / services
 

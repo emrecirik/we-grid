@@ -2,6 +2,35 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.65.0 — 2026-12-25
+
+### Added
+
+- The user picks the cell lines: a **Cell lines** submenu in the column menu, next to Zebra rows,
+  offers None / Horizontal / Vertical / Both, and while lines are on, Solid / Dashed / Dotted and
+  Thin / Medium / Thick. The choice is saved with the layout (`WeGridLayout.gridLines`,
+  `gridLineStyle`, `gridLineWidth`) and in saved views and shared links, wins over the `gridLines`,
+  `gridLineStyle` and `gridLineWidth` inputs, and Reset layout goes back to them. The fields are
+  optional, so layouts saved before stay valid without a `layoutVersion` bump; a server-side grid is
+  not reloaded. New menu actions `set-grid-lines`, `set-grid-line-style`, `set-grid-line-width`,
+  eleven locale keys (see [localization.md](docs/localization.md#keys-added-in-0650)), and a
+  `gridLinesMenu` input (default `true`) to hide the submenu.
+  **Every grid now shows this submenu**; set `[gridLinesMenu]="false"` where it doesn't belong.
+
+### Fixed
+
+- `virtualScroll` with rows of different heights — wrapped text, or an open detail row — made the
+  content jump while scrolling, by as much as the detail's height when its row left the window, and
+  the scrollbar's size and position wobbled: the window assumed every item was as tall as the
+  average of the rows drawn at that moment, an average one tall detail stretched across thousands
+  of rows. Every drawn item is now measured and remembered at its own height (a row together with
+  its detail, kept across sorting and filtering); rows not drawn yet are assumed as tall as the
+  first data rows measured, or `rowHeight`, with details left out. When a height changes above the
+  view — a row measured while scrolling up, a detail opened, closed or growing as its content
+  loads — the scroll position moves by the same amount, so the rows in view stay where they are;
+  a change below the view leaves it alone. Grids whose rows really are all `rowHeight` tall lay out
+  exactly as before.
+
 ## 0.64.0 — 2026-12-18
 
 ### Added

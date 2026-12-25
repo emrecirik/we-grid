@@ -172,6 +172,13 @@ export class AppComponent {
     return row;
   });
 
+  /** Section 19 — rows of different heights, with tall details, scrolled virtually */
+  notesColumns: WeGridColumnDef<{ id: number; note: string }>[] = [
+    { field: 'id', header: 'Id', type: 'number', width: 80 },
+    { field: 'note', header: 'Note', width: 420, wrap: true }
+  ];
+  notesData = Array.from({ length: 1600 }, (_, i) => ({ id: i + 1, note: 'Lorem ipsum dolor sit amet. '.repeat(1 + ((i * 7) % 9)) }));
+
   // ─── 2. Custom cell template (weGridCell) ────────────────────────
   templateColumns: WeGridColumnDef<Product>[] = [
     { field: 'code', header: 'Code', width: 120 },
