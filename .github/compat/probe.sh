@@ -46,8 +46,10 @@ options.styles = [
   'node_modules/we-grid-angular/styles/we-grid-theme.scss',
   'src/styles.scss'
 ];
-// The probe pulls in the whole grid, well past the default 500 kB starter budget.
+// The probe pulls in the whole grid, well past the starter budgets. Newer scaffolds keep them
+// under configurations.production, so clear them there too — a size limit proves nothing about compatibility.
 options.budgets = [];
+for (const config of Object.values(json.projects['$APP'].architect.build.configurations ?? {})) config.budgets = [];
 fs.writeFileSync('angular.json', JSON.stringify(json, null, 2));
 "
 
