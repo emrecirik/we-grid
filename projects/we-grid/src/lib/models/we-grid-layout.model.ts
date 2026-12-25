@@ -4,6 +4,7 @@ import { WeGridColumnType, WeGridDensity, WeGridLines, WeGridLineStyle, WeGridPi
 import { WeGridSavedView } from './we-grid-view.model';
 import { WeGridCellStyle, WeGridFormatRule } from './we-grid-format.model';
 import { WeGridMacro } from './we-grid-macro.model';
+import { WeGridChartSettings } from '../services/we-grid-range-chart.util';
 import { LocalStorageGridLayoutStore } from '../services/local-storage-grid-layout-store';
 
 /** Customizations the user has made to a column */
@@ -56,6 +57,8 @@ export interface WeGridLayout {
   gridLines?: WeGridLines;
   gridLineStyle?: WeGridLineStyle;
   gridLineWidth?: number;
+  /** The chart dialog's look as the user last left it (0.66.0) */
+  chart?: WeGridChartSettings;
   /** The user's conditional formatting rules — absent means the grid's `formatRules` input applies */
   formatRules?: WeGridFormatRule[];
   /** Formula columns the user added from the column menu (`allowFormulaColumns`) */

@@ -436,7 +436,16 @@ export interface WeGridLocale {
   chartLegend: string;
   /** Gauge/progress target caption — `value` is already formatted */
   chartTarget: (value: string) => string;
-  chartTypeLabels: Record<'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'radialBar' | 'funnel' | 'waterfall' | 'heatmap', string>;
+  chartTypeLabels: Record<'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'radialBar' | 'funnel' | 'waterfall' | 'heatmap' | 'combo' | 'scatter' | 'treemap', string>;
+  /** (0.66.0) The average line's label, and the chart dialog's look options */
+  chartAverage: (value: string) => string;
+  chartRecommended: string;
+  chartSort: string;
+  chartSortLabels: Record<'none' | 'desc' | 'asc' | 'label', string>;
+  chartShowAverage: string;
+  chartTargetLine: string;
+  chartAxisTitles: string;
+  chartSmooth: string;
   chartStacked: string;
   chartInsert: string;
   chartRemove: string;
@@ -887,7 +896,15 @@ export const weGridLocaleEn: WeGridLocale = {
   chartOther: 'Other',
   chartLegend: 'Legend',
   chartTarget: (value) => `Target: ${value}`,
-  chartTypeLabels: { column: 'Column', bar: 'Bar', line: 'Line', area: 'Area', pie: 'Pie', donut: 'Donut', radialBar: 'Radial bar', funnel: 'Funnel', waterfall: 'Waterfall', heatmap: 'Heatmap' },
+  chartAverage: (value) => `Average: ${value}`,
+  chartRecommended: 'Recommended',
+  chartSort: 'Order',
+  chartSortLabels: { none: 'As in the data', desc: 'Largest first', asc: 'Smallest first', label: 'By name' },
+  chartShowAverage: 'Average line',
+  chartTargetLine: 'Target line',
+  chartAxisTitles: 'Axis titles',
+  chartSmooth: 'Smooth lines',
+  chartTypeLabels: { column: 'Column', bar: 'Bar', line: 'Line', area: 'Area', pie: 'Pie', donut: 'Donut', radialBar: 'Radial bar', funnel: 'Funnel', waterfall: 'Waterfall', heatmap: 'Heatmap', combo: 'Combo', scatter: 'Scatter', treemap: 'Treemap' },
   chartStacked: 'Stacked',
   chartInsert: 'Chart',
   chartRemove: 'Remove chart',
@@ -1333,7 +1350,15 @@ export const weGridLocaleTr: WeGridLocale = {
   chartOther: 'Diğer',
   chartLegend: 'Açıklama',
   chartTarget: (value) => `Hedef: ${value}`,
-  chartTypeLabels: { column: 'Sütun', bar: 'Çubuk', line: 'Çizgi', area: 'Alan', pie: 'Pasta', donut: 'Halka', radialBar: 'Dairesel çubuk', funnel: 'Huni', waterfall: 'Şelale', heatmap: 'Isı haritası' },
+  chartAverage: (value) => `Ortalama: ${value}`,
+  chartRecommended: 'Önerilen',
+  chartSort: 'Sıralama',
+  chartSortLabels: { none: 'Verideki sıra', desc: 'Büyükten küçüğe', asc: 'Küçükten büyüğe', label: 'Ada göre' },
+  chartShowAverage: 'Ortalama çizgisi',
+  chartTargetLine: 'Hedef çizgisi',
+  chartAxisTitles: 'Eksen başlıkları',
+  chartSmooth: 'Yumuşak çizgiler',
+  chartTypeLabels: { column: 'Sütun', bar: 'Çubuk', line: 'Çizgi', area: 'Alan', pie: 'Pasta', donut: 'Halka', radialBar: 'Dairesel çubuk', funnel: 'Huni', waterfall: 'Şelale', heatmap: 'Isı haritası', combo: 'Kombine', scatter: 'Dağılım', treemap: 'Ağaç haritası' },
   chartStacked: 'Yığılmış',
   chartInsert: 'Grafik',
   chartRemove: 'Grafiği kaldır',

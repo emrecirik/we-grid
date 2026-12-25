@@ -166,7 +166,7 @@ import { WeGridFormatPanelComponent } from './we-grid-format-panel/we-grid-forma
 import { WeGridFormulaDialogComponent } from './we-grid-formula-dialog/we-grid-formula-dialog.component';
 import { WeGridMacroDialogComponent } from './we-grid-macro-dialog/we-grid-macro-dialog.component';
 import { WeGridChartColumn, WeGridChartDialogComponent } from './we-grid-chart-dialog/we-grid-chart-dialog.component';
-import { WE_GRID_RANGE_CHART_TYPES, WeGridRangeChartType } from './services/we-grid-range-chart.util';
+import { WE_GRID_RANGE_CHART_TYPES, WeGridChartSettings, WeGridRangeChartType } from './services/we-grid-range-chart.util';
 import { WeGridCellStyle, WeGridFormatRule } from './models/we-grid-format.model';
 import { WeGridCellCss, weGridResolveFormats } from './services/we-grid-format.util';
 import { WeGridFormulaError, weGridTryCompileFormula } from './services/we-grid-formula.util';
@@ -722,6 +722,8 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
   private userStriped: boolean | undefined;
   /** Cell borders the user picked from the menu — empty means the inputs decide */
   private userGridLines: Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'> = {};
+  /** The chart dialog's look as the user last left it — saved with the layout */
+  private userChartSettings: WeGridChartSettings | undefined;
   private userFormatRules: WeGridFormatRule[] | undefined;
   /** Formula columns the user added — see allowFormulaColumns */
   userFormulaColumns: WeGridFormulaColumn[] = [];
@@ -1265,6 +1267,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       // shortcut: a layout save still pending from the old key lands under the new one; flush the debounce if that ever matters
       this.userStriped = undefined;
       this.userGridLines = {};
+      this.userChartSettings = undefined;
       this.userFormatRules = undefined;
       this.userFormulaColumns = [];
       this.userMacros = [];
@@ -1407,6 +1410,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
         this.filterRowVisible = merged.filterRowVisible ?? false;
         this.userStriped = merged.striped;
         this.userGridLines = merged.gridLines;
+        this.userChartSettings = merged.chart;
         this.userFormatRules = merged.formatRules;
         if (merged.formulaColumns?.length) this.applyFormulaColumns(merged.formulaColumns, saved);
         this.userMacros = merged.macros ?? [];
@@ -1628,6 +1632,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       filterRowVisible: this.filterRowVisible,
       ...(this.userStriped !== undefined ? { striped: this.userStriped } : {}),
       ...this.userGridLines,
+      ...(this.userChartSettings ? { chart: this.userChartSettings } : {}),
       ...(this.userFormatRules ? { formatRules: this.userFormatRules } : {}),
       ...(this.userFormulaColumns.length ? { formulaColumns: this.userFormulaColumns } : {}),
       ...(this.userMacros.length ? { macros: this.userMacros } : {})
@@ -4870,6 +4875,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       filterRowVisible: this.filterRowVisible,
       ...(this.formatting ? { striped: this.stripedActive, formatRules: [...this.activeFormatRules] } : {}),
       ...(this.gridLinesMenu ? { gridLines: this.gridLinesActive, gridLineStyle: this.gridLineStyleActive, gridLineWidth: this.gridLineWidthActive } : {}),
+      ...(this.userChartSettings ? { chart: { ...this.userChartSettings } } : {}),
       ...(this.userFormulaColumns.length ? { formulaColumns: [...this.userFormulaColumns] } : {})
     };
   }
@@ -4914,6 +4920,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     if (view.gridLines !== undefined) this.userGridLines = { ...this.userGridLines, gridLines: view.gridLines };
     if (view.gridLineStyle !== undefined) this.userGridLines = { ...this.userGridLines, gridLineStyle: view.gridLineStyle };
     if (view.gridLineWidth !== undefined) this.userGridLines = { ...this.userGridLines, gridLineWidth: view.gridLineWidth };
+    if (view.chart) this.userChartSettings = { ...view.chart };
     if (view.formatRules) this.userFormatRules = view.formatRules;
 
     const filtersBefore = this.activeFilterSignature();
@@ -5339,14 +5346,15 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
 
   // ─── Range charts ────────────────────────────────────────────────────
   /** The open chart dialog — the rows and columns it charts, frozen when it opened */
-  chartDialog: { rows: T[]; columns: WeGridChartColumn<T>[]; groupColumns: WeGridChartColumn<T>[]; type: WeGridRangeChartType } | null = null;
+  chartDialog: { rows: T[]; columns: WeGridChartColumn<T>[]; groupColumns: WeGridChartColumn<T>[]; type: WeGridRangeChartType | null; settings: WeGridChartSettings | undefined } | null = null;
 
   /**
    * Opens the chart dialog over the selected block (`cellSelection`) — or, with no block, over the
    * filtered rows and the visible columns. On a grouped grid the group columns are offered as
-   * categories, and the first one is the default.
+   * categories, and the first one is the default. Without a `type` it opens with the one the user
+   * picked last, else the one the data suggests.
    */
-  openRangeChart(type: WeGridRangeChartType = 'column'): void {
+  openRangeChart(type?: WeGridRangeChartType): void {
     const block = this.rangeState;
     const rows = block ? [...block.rows] : this.treeActive ? [...this.treeFilteredRows] : [...this.displayData];
     const columns = block ? block.columnList : this.renderColumns;
@@ -5358,9 +5366,16 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
       rows,
       columns: columns.map((c) => this.chartColumn(c, rows)),
       groupColumns: groupColumns.map((c) => this.chartColumn(c, rows)),
-      type
+      type: type ?? null,
+      settings: this.userChartSettings
     };
     this.cdr.markForCheck();
+  }
+
+  /** The dialog's look changed — remembered for the next opening, saved with the layout */
+  onChartSettings(settings: WeGridChartSettings): void {
+    this.userChartSettings = settings;
+    this.scheduleLayoutSave();
   }
 
   closeRangeChart(): void {
@@ -6183,6 +6198,7 @@ export class WeGridComponent<T> implements OnInit, OnChanges, AfterContentInit, 
     this.density = 'normal';
     this.userStriped = undefined;
     this.userGridLines = {};
+    this.userChartSettings = undefined;
     this.userFormatRules = undefined;
     this.userFormulaColumns = [];
     this.clearFormulaValues();

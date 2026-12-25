@@ -349,3 +349,9 @@ parser's own messages are English too.
 - Cell lines submenu (`gridLinesMenu` input): `gridLines`, `gridLinesNone`, `gridLinesHorizontal`,
   `gridLinesVertical`, `gridLinesBoth`, `gridLineSolid`, `gridLineDashed`, `gridLineDotted`,
   `gridLineThin`, `gridLineMedium`, `gridLineThick`
+
+## Keys added in 0.66.0
+
+- Charts: `chartTypeLabels` gains `combo`, `scatter`, `treemap`; `chartAverage(value)` (the average
+  line's label), `chartRecommended`, `chartSort`, `chartSortLabels` (`none`, `desc`, `asc`, `label`),
+  `chartShowAverage`, `chartTargetLine`, `chartAxisTitles`, `chartSmooth`

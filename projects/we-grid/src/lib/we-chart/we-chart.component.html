@@ -1,4 +1,10 @@
-<figure class="we-chart" [class.we-chart--sparkline]="type === 'sparkline'" [class.we-chart--clickable]="clickable" [attr.aria-label]="title || locale.chartLabel">
+<figure
+  class="we-chart"
+  [class.we-chart--sparkline]="type === 'sparkline'"
+  [class.we-chart--clickable]="clickable"
+  [class.we-chart--animated]="animated"
+  [attr.aria-label]="title || locale.chartLabel"
+>
   @if (type !== 'sparkline') {
     <figcaption class="we-chart__head">
       @if (title) {
@@ -10,7 +16,7 @@
     </figcaption>
   }
 
-  @if (!shown.categories.length) {
+  @if (!full.categories.length) {
     <p class="we-chart__empty" [style.height.px]="h">{{ locale.chartNoData }}</p>
   } @else if (showTable) {
     <div class="we-chart__table-wrap" [style.max-height.px]="h + 40">
@@ -18,16 +24,16 @@
         <thead>
           <tr>
             <th scope="col"></th>
-            @for (s of shown.series; track $index) {
+            @for (s of full.series; track $index) {
               <th scope="col">{{ s.name }}</th>
             }
           </tr>
         </thead>
         <tbody>
-          @for (c of shown.categories; track $index; let ci = $index) {
+          @for (c of full.categories; track $index; let ci = $index) {
             <tr>
               <th scope="row">{{ c }}</th>
-              @for (s of shown.series; track $index) {
+              @for (s of full.series; track $index) {
                 <td>{{ format(s.values[ci]) }}</td>
               }
             </tr>
@@ -48,6 +54,17 @@
         (keydown)="onPlotKey($event)"
         (blur)="onPlotBlur()"
       >
+        <defs>
+          @for (l of lines; track l.series) {
+            @if (l.area) {
+              <linearGradient [attr.id]="gradientId(l.series)" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="we-chart__stop-top" [style.stop-color]="l.color" />
+                <stop offset="1" class="we-chart__stop-bottom" [style.stop-color]="l.color" />
+              </linearGradient>
+            }
+          }
+        </defs>
+
         @if (axes) {
           @for (t of ticks; track t.value) {
             @if (horizontal) {
@@ -58,9 +75,18 @@
               <text class="we-chart__tick" [attr.x]="plot.left - 6" [attr.y]="t.pos + 4" text-anchor="end">{{ t.label }}</text>
             }
           }
+          @for (t of xTicks; track t.value) {
+            <line class="we-chart__grid" [attr.x1]="t.pos" [attr.x2]="t.pos" [attr.y1]="plot.top" [attr.y2]="plot.bottom" />
+            <text class="we-chart__tick" [attr.x]="t.pos" [attr.y]="plot.bottom + 18" text-anchor="middle">{{ t.label }}</text>
+          }
+          @for (t of rightTicks; track t.value) {
+            <text class="we-chart__tick" [attr.x]="plot.right + 6" [attr.y]="t.pos + 4" text-anchor="start">{{ t.label }}</text>
+          }
           @for (l of xLabels; track $index) {
             @if (horizontal) {
               <text class="we-chart__tick" [attr.x]="plot.left - 6" [attr.y]="l.pos + 4" text-anchor="end">{{ l.text }}</text>
+            } @else if (l.turned) {
+              <text class="we-chart__tick" [attr.x]="l.pos" [attr.y]="plot.bottom + 14" text-anchor="end" [attr.transform]="'rotate(-40 ' + l.pos + ' ' + (plot.bottom + 14) + ')'">{{ l.text }}</text>
             } @else {
               <text class="we-chart__tick" [attr.x]="l.pos" [attr.y]="plot.bottom + 18" text-anchor="middle">{{ l.text }}</text>
             }
@@ -70,6 +96,13 @@
           } @else {
             <line class="we-chart__axis" [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="baseline" [attr.y2]="baseline" />
           }
+          @for (a of axisTitles; track $index) {
+            <text class="we-chart__axis-title" [attr.x]="a.x" [attr.y]="a.y" text-anchor="middle" [attr.transform]="a.turned ? 'rotate(-90 ' + a.x + ' ' + a.y + ')' : null">{{ a.text }}</text>
+          }
+        }
+
+        @if (hover?.band; as band) {
+          <rect class="we-chart__band" [attr.x]="band.x" [attr.y]="band.y" [attr.width]="band.w" [attr.height]="band.h" rx="4" />
         }
 
         @if (type === 'heatmap') {
@@ -91,56 +124,82 @@
         @for (t of tracks; track $index) {
           <path [class.we-chart__track]="!t.target" [class.we-chart__target]="t.target" [attr.d]="t.d" />
         }
-        @for (m of marks; track $index) {
-          <path
-            class="we-chart__mark"
-            [class.we-chart__mark--slice]="isPie"
-            [class.we-chart__mark--dim]="dimmed(m)"
-            [class.we-chart__mark--kbd]="isKbd(m.category, m.series)"
-            [attr.d]="m.d"
-            [style.fill]="m.color"
-            [style.fill-opacity]="m.opacity"
-            [attr.tabindex]="clickable ? 0 : null"
-            [attr.role]="clickable ? 'button' : null"
-            [attr.aria-label]="clickable ? pointLabel(m.category, m.series) : null"
-            (mouseenter)="hoverCategory(m.category, m.series)"
-            (focus)="hoverCategory(m.category, m.series)"
-            (blur)="hideTip()"
-            (click)="onPoint(m.category, m.series)"
-            (keydown.enter)="onPoint(m.category, m.series, $event)"
-          />
-        }
-        @for (l of lines; track l.series) {
-          @if (l.area) {
-            <path class="we-chart__area" [attr.d]="l.area" [style.fill]="l.color" />
+
+        <!-- animKey's parity flips the animation's name when the data changes, so the marks grow in again -->
+        <g
+          class="we-chart__layer"
+          [class.we-chart__layer--y]="anim.kind === 'y'"
+          [class.we-chart__layer--x]="anim.kind === 'x'"
+          [class.we-chart__layer--pop]="anim.kind === 'pop'"
+          [class.we-chart__layer--fade]="anim.kind === 'fade'"
+          [class.we-chart__layer--again]="animKey % 2 === 1"
+          [style.transform-origin]="anim.origin"
+        >
+          @for (m of marks; track $index) {
+            <path
+              class="we-chart__mark"
+              [class.we-chart__mark--slice]="isPie"
+              [class.we-chart__mark--dim]="dimmed(m)"
+              [class.we-chart__mark--kbd]="isKbd(m.category, m.series)"
+              [attr.d]="m.d"
+              [style.fill]="m.color"
+              [style.fill-opacity]="m.opacity"
+              [attr.tabindex]="clickable ? 0 : null"
+              [attr.role]="clickable ? 'button' : null"
+              [attr.aria-label]="clickable ? pointLabel(m.category, m.series) : null"
+              (mouseenter)="hoverCategory(m.category, m.series)"
+              (focus)="hoverCategory(m.category, m.series)"
+              (blur)="hideTip()"
+              (click)="onPoint(m.category, m.series)"
+              (keydown.enter)="onPoint(m.category, m.series, $event)"
+            />
           }
-          <path class="we-chart__line" [attr.d]="l.d" [style.stroke]="l.color" />
+          @for (l of lines; track l.series) {
+            @if (l.area) {
+              <path class="we-chart__area" [class.we-chart__mark--dim]="legendDim(l.series, -1)" [attr.d]="l.area" [attr.fill]="'url(#' + gradientId(l.series) + ')'" />
+            }
+            <path class="we-chart__line" [class.we-chart__mark--dim]="legendDim(l.series, -1)" [attr.d]="l.d" [style.stroke]="l.color" />
+          }
+          @for (d of dots; track $index) {
+            <circle
+              class="we-chart__dot"
+              [attr.cx]="d.x"
+              [attr.cy]="d.y"
+              [attr.r]="type === 'scatter' ? 5 : 4"
+              [class.we-chart__dot--active]="hover?.category === d.category && (type !== 'scatter' || hover?.series === d.series)"
+              [class.we-chart__mark--dim]="legendDim(d.series, d.category)"
+              [class.we-chart__mark--kbd]="isKbd(d.category, d.series)"
+              [style.fill]="d.color"
+              [attr.tabindex]="clickable ? 0 : null"
+              [attr.role]="clickable ? 'button' : null"
+              [attr.aria-label]="clickable ? pointLabel(d.category, d.series) : null"
+              (mouseenter)="hoverCategory(d.category, type === 'scatter' ? d.series : undefined)"
+              (focus)="hoverCategory(d.category, type === 'scatter' ? d.series : undefined)"
+              (blur)="hideTip()"
+              (click)="onPoint(d.category, d.series)"
+              (keydown.enter)="onPoint(d.category, d.series, $event)"
+            />
+          }
+        </g>
+        <g class="we-chart__labels" [class.we-chart__layer--again]="animKey % 2 === 1">
+          @for (lbl of labels; track $index) {
+            <text class="we-chart__value-label" [ngClass]="lbl.cls ?? ''" aria-hidden="true" [attr.x]="lbl.x" [attr.y]="lbl.y" [attr.text-anchor]="lbl.anchor" [style.fill]="lbl.color">{{ lbl.text }}</text>
+          }
+        </g>
+
+        @for (r of refLines; track r.kind) {
+          @if (horizontal) {
+            <line class="we-chart__ref" [class.we-chart__ref--target]="r.kind === 'target'" [attr.x1]="r.pos" [attr.x2]="r.pos" [attr.y1]="plot.top" [attr.y2]="plot.bottom" />
+            <text class="we-chart__ref-label" [attr.x]="r.pos + 4" [attr.y]="plot.top + 10" text-anchor="start">{{ r.label }}</text>
+          } @else {
+            <line class="we-chart__ref" [class.we-chart__ref--target]="r.kind === 'target'" [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="r.pos" [attr.y2]="r.pos" />
+            <text class="we-chart__ref-label" [attr.x]="plot.right" [attr.y]="r.pos - 5" text-anchor="end">{{ r.label }}</text>
+          }
         }
-        @for (d of dots; track $index) {
-          <circle
-            class="we-chart__dot"
-            [attr.cx]="d.x"
-            [attr.cy]="d.y"
-            r="4"
-            [class.we-chart__mark--kbd]="isKbd(d.category, d.series)"
-            [style.fill]="d.color"
-            [attr.tabindex]="clickable ? 0 : null"
-            [attr.role]="clickable ? 'button' : null"
-            [attr.aria-label]="clickable ? pointLabel(d.category, d.series) : null"
-            (mouseenter)="hoverCategory(d.category)"
-            (focus)="hoverCategory(d.category)"
-            (blur)="hideTip()"
-            (click)="onPoint(d.category, d.series)"
-            (keydown.enter)="onPoint(d.category, d.series, $event)"
-          />
-        }
-        @for (lbl of labels; track $index) {
-          <text class="we-chart__value-label" [ngClass]="lbl.cls ?? ''" aria-hidden="true" [attr.x]="lbl.x" [attr.y]="lbl.y" [attr.text-anchor]="lbl.anchor" [style.fill]="lbl.color">{{ lbl.text }}</text>
-        }
+
         @if (hover && (type === 'line' || type === 'area' || type === 'sparkline')) {
           <line class="we-chart__crosshair" [attr.x1]="hover.x" [attr.x2]="hover.x" [attr.y1]="plot.top" [attr.y2]="plot.bottom" />
         }
-
       </svg>
     </div>
 
@@ -153,8 +212,22 @@
     }
     @if (legend.length) {
       <ul class="we-chart__legend" [attr.aria-label]="locale.chartLegend">
-        @for (item of legend; track $index) {
-          <li><span class="we-chart__key" [style.background]="item.color"></span>{{ item.label }}</li>
+        @for (item of legend; track item.key) {
+          <li>
+            <button
+              type="button"
+              class="we-chart__legend-item"
+              [class.we-chart__legend-item--off]="item.off"
+              [attr.aria-pressed]="!item.off"
+              (click)="toggleLegend(item.key)"
+              (mouseenter)="legendHover = item.off ? null : item.index"
+              (mouseleave)="legendHover = null"
+              (focus)="legendHover = item.off ? null : item.index"
+              (blur)="legendHover = null"
+            >
+              <span class="we-chart__key" [style.background]="item.color"></span>{{ item.label }}
+            </button>
+          </li>
         }
       </ul>
     }
@@ -174,10 +247,14 @@
         </div>
       } @else {
         @for (s of shown.series; track $index; let i = $index) {
-          <!-- A heatmap cell is one value, not the whole column -->
-          @if (type !== 'heatmap' || i === hover.series) {
+          <!-- A heatmap cell is one value, not the whole column; a hidden series says nothing -->
+          @if ((type !== 'heatmap' || i === hover.series) && !hidden.has(s.name)) {
             <div class="we-chart__tip-row">
-              <span class="we-chart__key" [style.background]="color(type === 'heatmap' ? 0 : i)"></span>
+              @if (type === 'scatter' && i === 0) {
+                <span class="we-chart__key we-chart__key--axis"></span>
+              } @else {
+                <span class="we-chart__key" [style.background]="type === 'heatmap' ? color(0) : seriesColor(i)"></span>
+              }
               <span class="we-chart__muted">{{ s.name }}</span>
               <span class="we-chart__tip-value">{{ format(s.values[hover.category]) }}</span>
             </div>

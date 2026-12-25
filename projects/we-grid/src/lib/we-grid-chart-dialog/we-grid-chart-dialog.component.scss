@@ -51,6 +51,10 @@
 }
 
 .we-grid-chd__type {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--we-grid-border-color, #dee2e6);
   border-radius: var(--we-grid-radius, 0.25rem);
@@ -116,4 +120,37 @@
 
 .we-grid-chd__spacer {
   flex: 1;
+}
+
+.we-grid-chd__type-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--we-grid-accent-color, #405189);
+  font-size: 1.1rem;
+}
+
+.we-grid-chd__type-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The type the data suggests: a dot, named in the tooltip and to screen readers
+.we-grid-chd__badge {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--we-grid-accent-color, #405189);
+  box-shadow: 0 0 0 3px var(--we-grid-row-selected-bg, rgba(64, 81, 137, 0.1));
+}
+
+.we-grid-chd__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

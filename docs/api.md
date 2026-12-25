@@ -239,9 +239,10 @@ rowMenu = (row: Order, ctx: WeGridRowMenuContext<Order>): WeGridMenuItem[] => [
 
 ### Range charts
 
-*(0.57.0)* The block menu's **Chart range ▸** lists column, bar, line, area, pie, donut, radial bar,
-funnel, (0.59.0) waterfall and (0.60.0) heatmap; the one picked opens the chart dialog over the block. `openRangeChart(type?)` opens it
+*(0.57.0)* The block menu's **Chart range ▸** lists column, bar, line, area, (0.66.0) combo, pie, donut,
+(0.66.0) treemap and scatter, radial bar, funnel, (0.59.0) waterfall and (0.60.0) heatmap; the one picked opens the chart dialog over the block. `openRangeChart(type?)` opens it
 from your own button — over the block, or with none over the filtered rows and visible columns.
+*(0.66.0)* Without a `type` it opens with the type the user picked last, else the suggested one.
 
 - **Set up:** the first text column of the block is the category, its number columns are the
   series (a custom or formula column counts when its values are numbers). On a grouped grid the
@@ -251,10 +252,23 @@ from your own button — over the block, or with none over the filtered rows and
 - **Shape:** type, stacked (column, bar, line, area), title, *Switch rows and series*, *Show
   values*. Values read in the column's own format (currency, percent …) when one column is
   charted — not for a count, nor for an average of an `integer` column.
+- **Type picker** *(0.66.0)*: each type with its icon (`chartColumn` … `chartHeatmap` on
+  `WE_GRID_ICONS`); a dot marks the type that suits the data (`weGridRangeChartRecommend`) — a line
+  over dates or ISO months, a scatter for two value columns in row order, a combo when two series
+  differ tenfold in size, a donut for two to six positive parts, a bar chart for more than twelve or
+  long categories, else a column chart.
+- **Order and guides** *(0.66.0)*: *Order* — as in the data, largest first, smallest first (by the
+  category's total) or by name, in the grid's language; *Axis titles* (on by default: the category
+  column and the one charted column, or "Count"); *Smooth lines* (line, area, combo); *Average
+  line* and a *Target line* at a typed value (column, bar, line, area, combo).
+- **Remembered** *(0.66.0)*: type, stacked, show values, order, average line, axis titles and smooth
+  lines are saved with the layout (`WeGridLayout.chart`, a `WeGridChartSettings`) and in saved views
+  (`WeGridSavedView.chart`); *Reset layout* forgets them. The target, the category and the series
+  are not — they belong to the data charted.
 - **Export:** PNG (twice the size on screen) and SVG with the title and legend drawn in and the
   theme's colours written out; **Excel with chart** — the chart's data in a worksheet with a
-  native Excel chart over those cells (column, bar, line, area, pie, donut; radial bar and funnel
-  go as data only); **Copy image** puts the PNG on the clipboard (where the browser allows it).
+  native Excel chart over those cells (column, bar, line, area, pie, donut; radial bar, funnel and
+  (0.66.0) combo, scatter and treemap go as data only); **Copy image** puts the PNG on the clipboard (where the browser allows it).
 - **Click to filter:** *Clicking a category filters the grid* applies the same filter as the
   column menu's "filter by this value" to the category column — when it is filterable and the
   chart is not switched. The status line says what was filtered.
@@ -299,7 +313,8 @@ without the component. Full reference in [pivot.md](pivot.md).
 ## `<we-chart>` (`WeChartComponent`) *(0.12.0)*
 
 Column, bar, line, area, pie and donut charts — inputs `type`, `data` (`WeChartData`), `stacked`,
-`title`, `height`, `valueFormatter`, `showTable`. Full reference in [charts.md](charts.md).
+`title`, `height`, `valueFormatter`, `showTable`; *(0.66.0)* combo, scatter and treemap types, and `curve`, `animated`,
+`showAverage`, `target`, `categoryAxisTitle`, `valueAxisTitle`. Full reference in [charts.md](charts.md).
 
 *(0.55.0)* More types: `gauge` (half ring of the first series' total; `max`, `target` — green ≥ 100%
 of target, amber ≥ 70%, red below), `radialBar` (one 270° ring per category over `max` or the largest
@@ -429,6 +444,11 @@ Several sheets behind tabs — inputs `workbookKey`, `store` (0.51.0), `data` (`
   `WeGridLayout` gains `macros`
 - *(0.65.0)* `WeGridLayout` and `WeGridSavedView` gain `gridLines`, `gridLineStyle`, `gridLineWidth`;
   `WeGridMenuAction` gains `set-grid-lines`, `set-grid-line-style`, `set-grid-line-width`
+- *(0.66.0)* `WeGridLayout` and `WeGridSavedView` gain `chart` (`WeGridChartSettings`); `WeGridRangeChartType`
+  gains `combo`, `scatter`, `treemap`; new `WeGridRangeChartSort`, `weGridRangeChartRecommend`,
+  `weGridRangeChartOrdered`, `weGridSanitizeChartSettings`; `WeGridRangeChartSpec` gains `sort` and `locale`;
+  `WeGridChartDialogComponent` gains the `settings` input and `settingsChange` output, and its `type` input
+  takes `null` (the remembered or suggested type)
 
 ## Utilities / services
 

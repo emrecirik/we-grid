@@ -2,6 +2,43 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.66.0 — 2026-12-25
+
+### Added
+
+- Three chart types: **combo** (the first series as columns, the others as lines on a right-hand
+  axis of their own), **scatter** (a point per category at first series × other series, both axes
+  values) and **treemap** (rectangles sized by the first series, eight at most with the rest in
+  "Other"). In `<we-chart>` and in the grid's chart dialog. See [charts.md](docs/charts.md).
+- `<we-chart>` inputs: `curve` (`'smooth'` default, a monotone curve that never overshoots a value,
+  or `'straight'`), `animated` (default `true`), `showAverage`, `target` on column/bar/line/area/combo
+  (it was gauge only), `categoryAxisTitle`, `valueAxisTitle`.
+- The legend switches series on and off (on a pie, categories) and highlights the one pointed at;
+  hidden series keep their colour slot.
+- The chart dialog: icons in the type picker, a dot on the type that suits the data, an *Order*
+  choice (as in the data / largest first / smallest first / by name), *Axis titles*, *Smooth lines*,
+  *Average line* and *Target line*. The look is remembered with the layout and in saved views
+  (`WeGridLayout.chart`, `WeGridSavedView.chart`); `openRangeChart()` without a type opens with the
+  remembered type, else the suggested one.
+- Utilities: `weChartMonotone`, `weChartCurveCommands`, `weChartTreemap`, `weChartAverage`,
+  `weGridRangeChartRecommend`, `weGridRangeChartOrdered`, `weGridSanitizeChartSettings`; types
+  `WeChartCurve`, `WeGridChartSettings`, `WeGridRangeChartSort`. Thirteen `chart…` icons on
+  `WE_GRID_ICONS` and ten locale keys (see [localization.md](docs/localization.md#keys-added-in-0660)).
+
+### Changed
+
+- **Charts look different.** Lines and area edges are smooth by default (`curve="straight"` for the
+  old look); marks grow in when a chart appears or its data changes (`[animated]="false"` to turn it
+  off; `prefers-reduced-motion` always does); areas fade with a gradient; gridlines are dotted;
+  columns and bars are up to 40px thick instead of 24px; hovering lights up the category's band;
+  crowded category labels turn 40° instead of being dropped; legend keys are round. Screenshots
+  or visual tests of charts will differ.
+- The legend is a row of buttons now (`.we-chart__legend-item` inside each `li`), so it takes Tab
+  stops.
+- The chart dialog's `type` input is `WeGridRangeChartType | null` and the picked type lives in
+  `chartType`. A grid with its own `WE_GRID_ICONS` map should add the thirteen `chart…` keys, or the
+  type buttons show their names without an icon.
+
 ## 0.65.0 — 2026-12-25
 
 ### Added

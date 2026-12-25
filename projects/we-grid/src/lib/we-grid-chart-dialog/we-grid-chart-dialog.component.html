@@ -31,13 +31,18 @@
       <div class="we-grid-chd__main">
         @if (result.data.series.length) {
           <we-chart
-            [type]="type"
+            [type]="chartType"
             [data]="result.data"
             [stacked]="stackable && stacked"
             [title]="title"
             [height]="chartHeight"
             [showValues]="showValues"
             [valueFormatter]="valueFormatter"
+            [curve]="smooth ? 'smooth' : 'straight'"
+            [showAverage]="cartesian && showAverage"
+            [target]="cartesian ? target : undefined"
+            [categoryAxisTitle]="categoryAxisTitle"
+            [valueAxisTitle]="valueAxisTitle"
             (pointClick)="onPointClick($event)"
           />
         } @else {
@@ -55,11 +60,23 @@
           <legend class="we-grid-form__label">{{ locale.chartType }}</legend>
           <div class="we-grid-chd__types">
             @for (t of types; track t) {
-              <button type="button" class="we-grid-chd__type" [attr.aria-pressed]="type === t" (click)="setType(t)">{{ locale.chartTypeLabels[t] }}</button>
+              <button
+                type="button"
+                class="we-grid-chd__type"
+                [attr.aria-pressed]="chartType === t"
+                [title]="t === recommended ? locale.chartTypeLabels[t] + ' · ' + locale.chartRecommended : locale.chartTypeLabels[t]"
+                (click)="setType(t)"
+              >
+                <span class="we-grid-chd__type-icon" [innerHTML]="chartIcon(t)" aria-hidden="true"></span>
+                <span class="we-grid-chd__type-name">{{ locale.chartTypeLabels[t] }}</span>
+                @if (t === recommended) {
+                  <span class="we-grid-chd__badge"><span class="we-grid-chd__sr">{{ locale.chartRecommended }}</span></span>
+                }
+              </button>
             }
           </div>
           @if (stackable) {
-            <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="stacked" /> {{ locale.chartStacked }}</label>
+            <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="stacked" (ngModelChange)="remember()" /> {{ locale.chartStacked }}</label>
           }
         </fieldset>
 
@@ -98,8 +115,30 @@
           }
         </fieldset>
 
+        <label class="we-grid-form__field">
+          <span class="we-grid-form__label">{{ locale.chartSort }}</span>
+          <select class="we-grid-chd__input" [(ngModel)]="sort" (ngModelChange)="rebuild(); remember()">
+            @for (s of sorts; track s) {
+              <option [value]="s">{{ locale.chartSortLabels[s] }}</option>
+            }
+          </select>
+        </label>
+
         <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="switched" (ngModelChange)="rebuild()" /> {{ locale.chartSwitch }}</label>
-        <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="showValues" /> {{ locale.chartShowValues }}</label>
+        <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="showValues" (ngModelChange)="remember()" /> {{ locale.chartShowValues }}</label>
+        @if (titled) {
+          <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="axisTitles" (ngModelChange)="remember()" /> {{ locale.chartAxisTitles }}</label>
+        }
+        @if (curved) {
+          <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="smooth" (ngModelChange)="remember()" /> {{ locale.chartSmooth }}</label>
+        }
+        @if (cartesian) {
+          <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="showAverage" (ngModelChange)="remember()" /> {{ locale.chartShowAverage }}</label>
+          <label class="we-grid-form__field">
+            <span class="we-grid-form__label">{{ locale.chartTargetLine }}</span>
+            <input class="we-grid-chd__input" inputmode="decimal" [(ngModel)]="targetText" maxlength="24" />
+          </label>
+        }
         @if (canFilter) {
           <label class="we-grid-chd__check"><input type="checkbox" [(ngModel)]="filterOnClick" /> {{ locale.chartClickFilters }}</label>
         }

@@ -7,6 +7,8 @@ const STYLE_PROPS = [
   'stroke',
   'stroke-width',
   'stroke-opacity',
+  'stop-color',
+  'stop-opacity',
   'stroke-dasharray',
   'stroke-linecap',
   'stroke-linejoin',
@@ -22,7 +24,7 @@ const STYLE_PROPS = [
 ];
 
 /** Interactive layers that carry nothing for a picture */
-const DROP_SELECTOR = '.we-chart__hit, .we-chart__crosshair';
+const DROP_SELECTOR = '.we-chart__hit, .we-chart__crosshair, .we-chart__band';
 
 const escapeXml = (text: string): string => text.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -52,7 +54,8 @@ export function weChartToSvg(chartHost: Element, options: WeChartSvgOptions = {}
   const target = [clone, ...Array.from(clone.querySelectorAll('*'))];
   source.forEach((el, i) => {
     const computed = view.getComputedStyle(el);
-    const style = STYLE_PROPS.map((p) => `${p}:${computed.getPropertyValue(p)}`).join(';');
+    // A gradient fill reads back as an absolute URL of this page — the file needs the bare `#id`
+    const style = STYLE_PROPS.map((p) => `${p}:${computed.getPropertyValue(p).replace(/url\("?[^#")]*#([^")]+)"?\)/g, 'url(#$1)')}`).join(';');
     target[i].setAttribute('style', style);
     target[i].removeAttribute('class');
     // Focus and description belong to the live chart, not to a picture of it

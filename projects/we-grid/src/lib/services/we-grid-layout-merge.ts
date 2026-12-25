@@ -13,6 +13,7 @@ import { WeGridFormatRule } from '../models/we-grid-format.model';
 import { weGridSanitizeCellStyle, weGridSanitizeFormatRules } from './we-grid-format.util';
 import { weGridSanitizeMacros } from './we-grid-macro.util';
 import { WeGridMacro } from '../models/we-grid-macro.model';
+import { WeGridChartSettings, weGridSanitizeChartSettings } from './we-grid-range-chart.util';
 
 /** The cell border settings of a stored layout or a shared view — anything unknown is dropped */
 export function weGridSanitizeGridLines(input: Record<string, unknown>): Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'> {
@@ -35,6 +36,7 @@ export interface WeGridMergedLayout<T> {
   filterRowVisible: boolean | undefined;
   striped: boolean | undefined;
   gridLines: Pick<WeGridLayout, 'gridLines' | 'gridLineStyle' | 'gridLineWidth'>;
+  chart: WeGridChartSettings | undefined;
   formatRules: WeGridFormatRule[] | undefined;
   formulaColumns: WeGridFormulaColumn[] | undefined;
   macros: WeGridMacro[] | undefined;
@@ -154,6 +156,7 @@ export function mergeGridLayout<T>(
     filterRowVisible: useSaved ? saved?.filterRowVisible : undefined,
     striped: useSaved ? saved?.striped : undefined,
     gridLines: useSaved && saved ? weGridSanitizeGridLines(saved as unknown as Record<string, unknown>) : {},
+    chart: useSaved ? weGridSanitizeChartSettings(saved?.chart) : undefined,
     formatRules: useSaved && saved?.formatRules ? weGridSanitizeFormatRules(saved.formatRules) : undefined,
     formulaColumns: useSaved && saved?.formulaColumns ? weGridSanitizeFormulaColumns(saved.formulaColumns) : undefined,
     // Macros are tools, not layout — a layoutVersion bump keeps them

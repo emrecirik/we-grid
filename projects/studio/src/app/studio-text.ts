@@ -39,11 +39,15 @@ const en = {
   chartCategoryByStatus: 'Revenue by category and status (stacked)',
   chartQtyByCategory: 'Quantity by category',
   chartOrdersHeatmap: 'Orders by category and month (heatmap)',
+  chartRevenueAndOrders: 'Revenue and orders by month (combo)',
+  chartPriceVsQty: 'Unit price against quantity sold, by product (scatter)',
+  chartRevenueByProduct: 'Revenue by product (treemap)',
+  chartUnitPrice: 'Unit price',
   newTitle: 'New',
   newItems: [
     'Select cells: drag over them (or Shift+arrows) — the footer shows count, sum, average, min and max.',
     'Right-click the block: Copy, Copy with headers, Export selection (CSV / Excel / PDF of just those cells).',
-    'Right-click → Chart range: nine chart types; download PNG, SVG or an Excel file with a native, editable Excel chart; click a bar to filter the grid.',
+    'Right-click → Chart range: thirteen chart types, a suggested one, average and target lines; download PNG, SVG or an Excel file with a native, editable Excel chart; click a bar to filter the grid.',
     'Header bands group Customer, Product and Amount; the Average order row stays pinned under the data while it scrolls.',
     'Charts tab: every chart type, a waterfall, keyboard navigation and a text summary for screen readers.'
   ],
@@ -174,11 +178,15 @@ const tr: typeof en = {
   chartCategoryByStatus: 'Kategori ve duruma göre ciro (yığılmış)',
   chartQtyByCategory: 'Kategoriye göre adet',
   chartOrdersHeatmap: 'Kategori ve aya göre siparişler (ısı haritası)',
+  chartRevenueAndOrders: 'Aylara göre ciro ve sipariş (kombine)',
+  chartPriceVsQty: 'Ürüne göre birim fiyat ve satılan adet (dağılım)',
+  chartRevenueByProduct: 'Ürüne göre ciro (ağaç haritası)',
+  chartUnitPrice: 'Birim fiyat',
   newTitle: 'Yeni',
   newItems: [
     'Hücre seçin: üzerlerinde sürükleyin (ya da Shift+ok) — alt bilgi sayı, toplam, ortalama, min ve maks gösterir.',
     'Bloğa sağ tıklayın: Kopyala, Başlıklarla kopyala, Seçimi dışa aktar (yalnız o hücreler, CSV / Excel / PDF).',
-    'Sağ tık → Grafik oluştur: dokuz grafik tipi; PNG, SVG ya da gerçek, düzenlenebilir Excel grafiğiyle Excel olarak indirin; bir çubuğa tıklayıp tabloyu filtreleyin.',
+    'Sağ tık → Grafik oluştur: on üç grafik tipi, önerilen tip, ortalama ve hedef çizgileri; PNG, SVG ya da gerçek, düzenlenebilir Excel grafiğiyle Excel olarak indirin; bir çubuğa tıklayıp tabloyu filtreleyin.',
     'Başlık bantları Müşteri, Ürün ve Tutar’ı gruplar; Ortalama sipariş satırı kaydırırken verinin altında sabit kalır.',
     'Grafikler sekmesi: tüm grafik tipleri, şelale, klavyeyle gezinme ve ekran okuyucular için metin özeti.'
   ],

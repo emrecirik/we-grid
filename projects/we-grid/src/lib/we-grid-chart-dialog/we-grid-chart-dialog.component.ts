@@ -9,10 +9,14 @@ import { weGridDownloadBlob } from '../services/we-grid-csv.util';
 import { weGridSafeIcon } from '../services/we-grid-icon.util';
 import {
   WE_GRID_RANGE_CHART_TYPES,
+  WeGridChartSettings,
   WeGridRangeChartAggregate,
   WeGridRangeChartResult,
+  WeGridRangeChartSort,
   WeGridRangeChartType,
   weGridRangeChartData,
+  weGridRangeChartOrdered,
+  weGridRangeChartRecommend,
   weGridRangeChartRepeats,
   weGridRangeChartSheet
 } from '../services/we-grid-range-chart.util';
@@ -38,12 +42,16 @@ export interface WeGridChartColumn<T> {
 }
 
 const STACKABLE: readonly WeGridRangeChartType[] = ['column', 'bar', 'line', 'area'];
+/** Types with a value axis — where the average and target lines and the axis titles go */
+const CARTESIAN: readonly WeGridRangeChartType[] = ['column', 'bar', 'line', 'area', 'combo'];
+const CURVED: readonly WeGridRangeChartType[] = ['line', 'area', 'combo'];
 
 /**
  * The range chart — the rows and columns of a selected block as a chart the user shapes: type,
- * category, series, how same categories combine, switched axes, values on the marks. Downloads as
- * PNG, SVG or an Excel file with a native chart; copies as an image; a click on a category can
- * filter the grid.
+ * category, series, how same categories combine, switched axes, values on the marks, order,
+ * average and target lines, axis titles. Suggests the type that suits the data, and remembers the
+ * look (`settings` / `settingsChange`). Downloads as PNG, SVG or an Excel file with a native chart;
+ * copies as an image; a click on a category can filter the grid.
  */
 @Component({
   selector: 'we-grid-chart-dialog',
@@ -59,15 +67,31 @@ export class WeGridChartDialogComponent<T> implements OnInit {
   @Input() columns: WeGridChartColumn<T>[] = [];
   /** Further category choices outside the block — the grid's group columns */
   @Input() groupColumns: WeGridChartColumn<T>[] = [];
-  @Input() type: WeGridRangeChartType = 'column';
+  /** The type to open with — null opens with the remembered one, else the suggested one */
+  @Input() type: WeGridRangeChartType | null = null;
   @Input() fileName = 'chart';
+  /** The look the user chose last time */
+  @Input() settings: WeGridChartSettings | undefined;
 
   @Output() closed = new EventEmitter<void>();
   /** A category was clicked while "click filters the grid" is on */
   @Output() filter = new EventEmitter<{ field: string; value: unknown }>();
+  /** The user changed the look — the grid saves it with the layout */
+  @Output() settingsChange = new EventEmitter<WeGridChartSettings>();
 
   readonly types = WE_GRID_RANGE_CHART_TYPES;
   readonly aggregates: WeGridRangeChartAggregate[] = ['none', 'sum', 'avg', 'count', 'min', 'max'];
+  readonly sorts: WeGridRangeChartSort[] = ['none', 'desc', 'asc', 'label'];
+  /** The type shown in the picker */
+  chartType: WeGridRangeChartType = 'column';
+  /** What the data suggests — marked in the picker */
+  recommended: WeGridRangeChartType = 'column';
+  sort: WeGridRangeChartSort = 'none';
+  showAverage = false;
+  axisTitles = true;
+  smooth = true;
+  /** The target line's value as typed — empty for none */
+  targetText = '';
 
   stacked = false;
   categoryField = '';
@@ -97,7 +121,15 @@ export class WeGridChartDialogComponent<T> implements OnInit {
     for (const c of this.columns) if (c.numeric && c.field !== this.categoryField) this.seriesFields.add(c.field);
     this.aggregate = category && weGridRangeChartRepeats(this.rows, category.text) ? 'sum' : 'none';
     this.title = this.columns.filter((c) => this.seriesFields.has(c.field)).map((c) => c.header).join(', ');
+    const s = this.settings ?? {};
+    this.stacked = s.stacked ?? false;
+    this.showValues = s.showValues ?? false;
+    this.sort = s.sort ?? 'none';
+    this.showAverage = s.average ?? false;
+    this.axisTitles = s.axisTitles ?? true;
+    this.smooth = s.smooth ?? true;
     this.rebuild();
+    this.chartType = this.type ?? s.type ?? this.recommended;
   }
 
   /** Every column a category can come from: group columns first, then the block's */
@@ -114,7 +146,53 @@ export class WeGridChartDialogComponent<T> implements OnInit {
   }
 
   get stackable(): boolean {
-    return STACKABLE.includes(this.type);
+    return STACKABLE.includes(this.chartType);
+  }
+
+  /** The average and target lines apply */
+  get cartesian(): boolean {
+    return CARTESIAN.includes(this.chartType);
+  }
+
+  get curved(): boolean {
+    return CURVED.includes(this.chartType);
+  }
+
+  /** Axis titles apply — every type with axes */
+  get titled(): boolean {
+    return this.cartesian || this.chartType === 'scatter' || this.chartType === 'waterfall';
+  }
+
+  private get chartedSeries(): WeGridChartColumn<T>[] {
+    return this.seriesColumns.filter((c) => this.seriesFields.has(c.field));
+  }
+
+  /** The category axis is named after the category column — on a scatter chart the x axis after the first series */
+  get categoryAxisTitle(): string {
+    if (!this.axisTitles) return '';
+    if (this.chartType === 'scatter') return this.chartedSeries[0]?.header ?? '';
+    return this.switched ? '' : (this.category?.header ?? '');
+  }
+
+  /** The value axis is named after the one charted column, or says it counts rows */
+  get valueAxisTitle(): string {
+    if (!this.axisTitles) return '';
+    const series = this.chartedSeries;
+    if (this.chartType === 'scatter') return series.length === 2 ? series[1].header : '';
+    if (this.category && this.aggregate === 'count' && !this.switched) return this.locale.count;
+    return series.length === 1 && !this.switched ? series[0].header : '';
+  }
+
+  /** The typed target as a number — a comma works as the decimal mark too */
+  get target(): number | undefined {
+    const text = this.targetText.trim().replace(/\s/g, '');
+    if (!text) return undefined;
+    const value = Number(text.includes(',') && !text.includes('.') ? text.replace(',', '.') : text.replace(/,/g, ''));
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  chartIcon(type: WeGridRangeChartType): SafeHtml {
+    return this.icon(`chart${type[0].toUpperCase()}${type.slice(1)}`);
   }
 
   /** A click can filter only on a real, filterable category, one point per category */
@@ -140,8 +218,22 @@ export class WeGridChartDialogComponent<T> implements OnInit {
   }
 
   setType(type: WeGridRangeChartType): void {
-    this.type = type;
+    this.chartType = type;
     this.rebuild();
+    this.remember();
+  }
+
+  /** Hands the look to the grid, which saves it with the layout */
+  remember(): void {
+    this.settingsChange.emit({
+      type: this.chartType,
+      stacked: this.stacked,
+      showValues: this.showValues,
+      sort: this.sort,
+      average: this.showAverage,
+      axisTitles: this.axisTitles,
+      smooth: this.smooth
+    });
   }
 
   toggleSeries(field: string, on: boolean): void {
@@ -168,8 +260,11 @@ export class WeGridChartDialogComponent<T> implements OnInit {
       category: category ? { label: category.text, raw: category.filterValue } : null,
       series: series.map((c) => ({ name: c.header, value: c.value })),
       aggregate: category ? this.aggregate : 'none',
-      switched: this.switched
+      switched: this.switched,
+      sort: this.sort,
+      locale: this.locale.intlLocale
     });
+    this.recommended = weGridRangeChartRecommend(this.result.data, { ordered: !this.switched && weGridRangeChartOrdered(this.result.raws), rowOrder: !category && !this.switched });
     if (!this.canFilter) this.filterOnClick = false;
     this.cdr.markForCheck();
   }
@@ -192,7 +287,7 @@ export class WeGridChartDialogComponent<T> implements OnInit {
   }
 
   downloadExcel(): void {
-    const sheet = weGridRangeChartSheet(weGridXlsxSheetName(this.title || this.locale.chartInsert), this.switched ? '' : (this.category?.header ?? '#'), this.result.data, this.type);
+    const sheet = weGridRangeChartSheet(weGridXlsxSheetName(this.title || this.locale.chartInsert), this.switched ? '' : (this.category?.header ?? '#'), this.result.data, this.chartType);
     weGridDownloadBlob(weGridBuildXlsxWorkbook([sheet]), `${this.fileName}.xlsx`);
   }
 

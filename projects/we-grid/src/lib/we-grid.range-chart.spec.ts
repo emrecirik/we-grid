@@ -69,12 +69,12 @@ describe('WeGridComponent — range charts', () => {
     (document.querySelector('[data-item-id="we-range-chart"]') as HTMLElement).click();
     TestBed.inject(ApplicationRef).tick();
     const ids = Array.from(document.querySelectorAll('[data-parent-id="we-range-chart"]')).map((el) => el.getAttribute('data-item-id'));
-    expect(ids).toEqual(['column', 'bar', 'line', 'area', 'pie', 'donut', 'radialBar', 'funnel', 'waterfall', 'heatmap'].map((t) => `we-range-chart-${t}`));
+    expect(ids).toEqual(['column', 'bar', 'line', 'area', 'combo', 'pie', 'donut', 'treemap', 'scatter', 'radialBar', 'funnel', 'waterfall', 'heatmap'].map((t) => `we-range-chart-${t}`));
     (document.querySelector('[data-item-id="we-range-chart-bar"]') as HTMLElement).click();
     fixture.detectChanges();
 
     const d = dialog();
-    expect(d.type).toBe('bar');
+    expect(d.chartType).toBe('bar');
     // The first text column is the category; the number columns are the series; İzmir repeats, so rows combine
     expect(d.categoryField).toBe('name');
     expect([...d.seriesFields]).toEqual(['qty', 'amount']);
@@ -153,5 +153,53 @@ describe('WeGridComponent — range charts', () => {
     fixture.detectChanges();
     expect(dialog()).toBeUndefined();
     expect(host.grid.chartDialog).toBeNull();
+  });
+
+  it('opens with the suggested type, then remembers the look the user picked — also across a reload', async () => {
+    host.grid.openRangeChart();
+    fixture.detectChanges();
+    expect(dialog().chartType).toBe(dialog().recommended);
+    const picker = (t: string) => Array.from(fixture.nativeElement.querySelectorAll('.we-grid-chd__type')).find((b) => (b as HTMLElement).textContent?.includes(t)) as HTMLElement;
+    expect(picker(dialog().locale.chartTypeLabels[dialog().recommended]).querySelector('.we-grid-chd__badge')).not.toBeNull();
+    expect(picker('Combo').querySelector('.we-grid-chd__type-icon svg')).not.toBeNull();
+    picker('Combo').click();
+    // Totals: Bolt 12, Nut 8, Gear 6
+    dialog().sort = 'asc';
+    dialog().rebuild();
+    dialog().remember();
+    fixture.detectChanges();
+    expect(dialog().result.data.categories).toEqual(['Gear', 'Nut', 'Bolt']);
+    host.grid.closeRangeChart();
+    fixture.detectChanges();
+    host.grid.openRangeChart();
+    fixture.detectChanges();
+    expect(dialog().chartType).toBe('combo');
+    expect(dialog().sort).toBe('asc');
+    // A type picked from the menu wins over the remembered one
+    host.grid.closeRangeChart();
+    fixture.detectChanges();
+    host.grid.openRangeChart('pie');
+    fixture.detectChanges();
+    expect(dialog().chartType).toBe('pie');
+    await new Promise((r) => setTimeout(r, 700));
+    const saved = JSON.parse(localStorage.getItem('we-grid-layout:range-chart-spec') ?? '{}');
+    expect(saved.chart).toEqual(jasmine.objectContaining({ type: 'combo', sort: 'asc' }));
+    expect(host.grid.getCurrentView('v').chart?.type).toBe('combo');
+  });
+
+  it('passes the average, target and axis titles to the chart', () => {
+    select(cell(0, 0), cell(2, 2));
+    host.grid.openRangeChart('column');
+    fixture.detectChanges();
+    const d = dialog();
+    d.showAverage = true;
+    d.targetText = '3,5';
+    d.rebuild();
+    fixture.detectChanges();
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('we-grid-chart-dialog .we-chart__ref-label')).map((t) => (t as Element).textContent);
+    expect(labels.length).toBe(2);
+    expect(d.target).toBe(3.5);
+    const titles = Array.from(fixture.nativeElement.querySelectorAll('we-grid-chart-dialog .we-chart__axis-title')).map((t) => (t as Element).textContent);
+    expect(titles).toEqual(['Qty', 'Name']);
   });
 });

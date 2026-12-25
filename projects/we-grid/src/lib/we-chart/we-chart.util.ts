@@ -1,5 +1,24 @@
 /** The chart forms `<we-chart>` draws */
-export type WeChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'gauge' | 'radialBar' | 'progress' | 'funnel' | 'sparkline' | 'waterfall' | 'heatmap';
+export type WeChartType =
+  | 'column'
+  | 'bar'
+  | 'line'
+  | 'area'
+  | 'pie'
+  | 'donut'
+  | 'gauge'
+  | 'radialBar'
+  | 'progress'
+  | 'funnel'
+  | 'sparkline'
+  | 'waterfall'
+  | 'heatmap'
+  | 'combo'
+  | 'scatter'
+  | 'treemap';
+
+/** How line and area series run between their points — `smooth` never overshoots a value */
+export type WeChartCurve = 'smooth' | 'straight';
 
 /**
  * `<we-chart>`'s `pointClick`. `series` is null when a whole category was clicked (the empty part
@@ -260,4 +279,139 @@ export function weChartSummary(data: WeChartData): WeChartSummary | null {
     trend = change > 0.05 ? 'up' : change < -0.05 ? 'down' : 'flat';
   }
   return { high, low, total, trend };
+}
+
+/** One cubic segment of a smoothed line: two control points and where it ends */
+export interface WeChartCurveSegment {
+  c1: [number, number];
+  c2: [number, number];
+  to: [number, number];
+}
+
+/**
+ * A monotone cubic through points ordered by x (Fritsch–Carlson, as d3's `curveMonotoneX`): the
+ * curve passes through every point and never rises above or dips below its neighbours, so a
+ * smooth line still reads the true highs and lows.
+ */
+export function weChartMonotone(points: readonly [number, number][]): WeChartCurveSegment[] {
+  const n = points.length;
+  if (n < 2) return [];
+  const h: number[] = [];
+  const s: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    h.push(points[i + 1][0] - points[i][0]);
+    s.push(h[i] ? (points[i + 1][1] - points[i][1]) / h[i] : 0);
+  }
+  const m = new Array<number>(n);
+  for (let i = 1; i < n - 1; i++) {
+    if (s[i - 1] * s[i] <= 0) m[i] = 0;
+    else {
+      const p = (s[i - 1] * h[i] + s[i] * h[i - 1]) / (h[i - 1] + h[i]);
+      m[i] = (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), 0.5 * Math.abs(p));
+    }
+  }
+  m[0] = n > 2 ? (3 * s[0] - m[1]) / 2 : s[0];
+  m[n - 1] = n > 2 ? (3 * s[n - 2] - m[n - 2]) / 2 : s[0];
+  // The end tangents must not point against the first and last step either
+  if (Math.sign(m[0]) !== Math.sign(s[0])) m[0] = 0;
+  if (Math.sign(m[n - 1]) !== Math.sign(s[n - 2])) m[n - 1] = 0;
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return s.map((_, i) => {
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    const third = h[i] / 3;
+    return { c1: [r(x0 + third), r(y0 + m[i] * third)], c2: [r(x1 - third), r(y1 - m[i + 1] * third)], to: [x1, y1] };
+  });
+}
+
+/** SVG path commands for `points` — after the caller's M (or L) to the first one */
+export function weChartCurveCommands(points: readonly [number, number][], curve: WeChartCurve): string {
+  if (curve === 'straight' || points.length < 3) return points.slice(1).map(([x, y]) => `L${x},${y}`).join(' ');
+  return weChartMonotone(points)
+    .map((seg) => `C${seg.c1[0]},${seg.c1[1]} ${seg.c2[0]},${seg.c2[1]} ${seg.to[0]},${seg.to[1]}`)
+    .join(' ');
+}
+
+/** One rectangle of a treemap; `index` is the value's position in the input */
+export interface WeChartTreemapCell {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  index: number;
+}
+
+/**
+ * Squarified treemap (Bruls, Huizing, van Wijk): the positive values tile the `w × h` box, largest
+ * first, each rectangle's area in proportion to its value and as close to square as the row allows.
+ */
+export function weChartTreemap(values: readonly (number | null)[], x: number, y: number, w: number, h: number): WeChartTreemapCell[] {
+  const items = values
+    .map((v, index) => ({ v: v && v > 0 && Number.isFinite(v) ? v : 0, index }))
+    .filter((it) => it.v > 0)
+    .sort((a, b) => b.v - a.v);
+  const total = items.reduce((a, it) => a + it.v, 0);
+  if (!total || w <= 0 || h <= 0) return [];
+  const scale = (w * h) / total;
+  const cells: WeChartTreemapCell[] = [];
+  let box = { x, y, w, h };
+  let row: { a: number; index: number }[] = [];
+  const worst = (r: { a: number }[], side: number): number => {
+    const sum = r.reduce((acc, it) => acc + it.a, 0);
+    const max = Math.max(...r.map((it) => it.a));
+    const min = Math.min(...r.map((it) => it.a));
+    return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
+  };
+  const place = (r: { a: number; index: number }[]): void => {
+    const sum = r.reduce((acc, it) => acc + it.a, 0);
+    if (box.w >= box.h) {
+      // A column along the left edge
+      const cw = sum / box.h;
+      let cy = box.y;
+      for (const it of r) {
+        const ch = it.a / cw;
+        cells.push({ x: box.x, y: cy, w: cw, h: ch, index: it.index });
+        cy += ch;
+      }
+      box = { x: box.x + cw, y: box.y, w: box.w - cw, h: box.h };
+    } else {
+      const rh = sum / box.w;
+      let cx = box.x;
+      for (const it of r) {
+        const cw = it.a / rh;
+        cells.push({ x: cx, y: box.y, w: cw, h: rh, index: it.index });
+        cx += cw;
+      }
+      box = { x: box.x, y: box.y + rh, w: box.w, h: box.h - rh };
+    }
+  };
+  for (const it of items) {
+    const next = { a: it.v * scale, index: it.index };
+    const side = Math.min(box.w, box.h);
+    if (row.length && worst([...row, next], side) > worst(row, side)) {
+      place(row);
+      row = [];
+    }
+    row.push(next);
+  }
+  if (row.length) place(row);
+  return cells;
+}
+
+/**
+ * The average a reference line marks: of every value, or with `stacked` of every category's total.
+ * Null when there is nothing to average.
+ */
+export function weChartAverage(series: readonly WeChartSeries[], stacked: boolean): number | null {
+  const values: number[] = [];
+  if (stacked) {
+    const n = Math.max(0, ...series.map((s) => s.values.length));
+    for (let c = 0; c < n; c++) {
+      const vs = series.map((s) => s.values[c]).filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+      if (vs.length) values.push(vs.reduce((a, b) => a + b, 0));
+    }
+  } else {
+    for (const s of series) for (const v of s.values) if (v !== null && v !== undefined && Number.isFinite(v)) values.push(v);
+  }
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }

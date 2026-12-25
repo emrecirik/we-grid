@@ -3,9 +3,56 @@ import { WeGridXlsxCell, WeGridXlsxChart, WeGridXlsxSheet } from './we-grid-xlsx
 import { weGridColumnLetter } from './we-grid-formula.util';
 
 /** The chart types a range chart offers */
-export type WeGridRangeChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'radialBar' | 'funnel' | 'waterfall' | 'heatmap';
+export type WeGridRangeChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut' | 'radialBar' | 'funnel' | 'waterfall' | 'heatmap' | 'combo' | 'scatter' | 'treemap';
 
-export const WE_GRID_RANGE_CHART_TYPES: readonly WeGridRangeChartType[] = ['column', 'bar', 'line', 'area', 'pie', 'donut', 'radialBar', 'funnel', 'waterfall', 'heatmap'];
+export const WE_GRID_RANGE_CHART_TYPES: readonly WeGridRangeChartType[] = [
+  'column',
+  'bar',
+  'line',
+  'area',
+  'combo',
+  'pie',
+  'donut',
+  'treemap',
+  'scatter',
+  'radialBar',
+  'funnel',
+  'waterfall',
+  'heatmap'
+];
+
+/** Category order of a range chart: as the rows come, by value (largest or smallest first) or by name */
+export type WeGridRangeChartSort = 'none' | 'desc' | 'asc' | 'label';
+
+/**
+ * What the chart dialog remembers between openings, saved with the grid's layout and in saved
+ * views — the look, not the data: which columns are charted depends on the selection.
+ */
+export interface WeGridChartSettings {
+  type?: WeGridRangeChartType;
+  stacked?: boolean;
+  showValues?: boolean;
+  sort?: WeGridRangeChartSort;
+  /** The dashed average line */
+  average?: boolean;
+  /** Category and value axis titles from the column headers */
+  axisTitles?: boolean;
+  /** Smooth (true) or straight lines */
+  smooth?: boolean;
+}
+
+/** The chart settings of a stored layout or a shared view — anything unknown is dropped */
+export function weGridSanitizeChartSettings(input: unknown): WeGridChartSettings | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
+  const o = input as Record<string, unknown>;
+  const out: WeGridChartSettings = {};
+  if (WE_GRID_RANGE_CHART_TYPES.includes(o['type'] as WeGridRangeChartType)) out.type = o['type'] as WeGridRangeChartType;
+  if (o['sort'] === 'none' || o['sort'] === 'desc' || o['sort'] === 'asc' || o['sort'] === 'label') out.sort = o['sort'];
+  for (const key of ['stacked', 'showValues', 'average', 'axisTitles', 'smooth'] as const) {
+    if (typeof o[key] === 'boolean') out[key] = o[key] as boolean;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** How rows that share a category become one point; `'none'` keeps one point per row */
 export type WeGridRangeChartAggregate = 'none' | 'sum' | 'avg' | 'count' | 'min' | 'max';
@@ -17,6 +64,10 @@ export interface WeGridRangeChartSpec<T> {
   aggregate: WeGridRangeChartAggregate;
   /** Series become categories and categories series */
   switched?: boolean;
+  /** Order of the categories — after combining and switching */
+  sort?: WeGridRangeChartSort;
+  /** Language whose alphabet `sort: 'label'` follows (BCP 47) — the runtime's by default */
+  locale?: string;
 }
 
 export interface WeGridRangeChartResult {
@@ -58,14 +109,59 @@ export function weGridRangeChartData<T>(rows: readonly T[], spec: WeGridRangeCha
     categories: groups.map((g) => g.label),
     series: series.map((s) => ({ name: s.name, values: groups.map((g) => reduce(g.rows.map((r) => num(s.value(r))))) }))
   };
-  if (!spec.switched) return { data, raws: category ? groups.map((g) => g.raw) : [] };
+  const result: WeGridRangeChartResult = !spec.switched
+    ? { data, raws: category ? groups.map((g) => g.raw) : [] }
+    : {
+        data: {
+          categories: data.series.map((s) => s.name),
+          series: data.categories.map((name, ci) => ({ name, values: data.series.map((s) => s.values[ci]) }))
+        },
+        raws: []
+      };
+  return spec.sort && spec.sort !== 'none' ? sortRangeChart(result, spec.sort, spec.locale) : result;
+}
+
+/** Reorders the categories, carrying every series' values and the raw values along */
+function sortRangeChart(result: WeGridRangeChartResult, sort: WeGridRangeChartSort, locale?: string): WeGridRangeChartResult {
+  const { categories, series } = result.data;
+  const total = (c: number) => series.reduce((a, s) => a + (s.values[c] ?? 0), 0);
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
+  const order = categories.map((_, i) => i);
+  // Stable: equal totals keep the rows' order
+  if (sort === 'label') order.sort((a, b) => collator.compare(categories[a], categories[b]) || a - b);
+  else order.sort((a, b) => (sort === 'desc' ? total(b) - total(a) : total(a) - total(b)) || a - b);
   return {
-    data: {
-      categories: data.series.map((s) => s.name),
-      series: data.categories.map((name, ci) => ({ name, values: data.series.map((s) => s.values[ci]) }))
-    },
-    raws: []
+    data: { categories: order.map((i) => categories[i]), series: series.map((s) => ({ name: s.name, values: order.map((i) => s.values[i]) })) },
+    raws: result.raws.length ? order.map((i) => result.raws[i]) : []
   };
+}
+
+/**
+ * The chart type that suits the data best, the dialog's suggestion: a line over an ordered axis
+ * (dates, months), a scatter for two value columns charted row by row, a combo when two series
+ * differ in size tenfold, a donut for a few positive parts of one whole, a bar chart for many or
+ * long categories — a column chart otherwise.
+ */
+export function weGridRangeChartRecommend(data: WeChartData, hints: { ordered: boolean; rowOrder: boolean }): WeGridRangeChartType {
+  const { categories, series } = data;
+  const n = categories.length;
+  if (!n || !series.length) return 'column';
+  const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
+  if (hints.rowOrder && series.length === 2 && n >= 3) return 'scatter';
+  if (hints.ordered && n >= 3) return 'line';
+  const peak = (s: (typeof series)[number]) => Math.max(0, ...s.values.filter(finite).map(Math.abs));
+  if (series.length === 2) {
+    const [a, b] = series.map(peak);
+    if (a > 0 && b > 0 && Math.max(a, b) / Math.min(a, b) >= 10) return 'combo';
+  }
+  if (series.length === 1 && n >= 2 && n <= 6 && series[0].values.every((v) => v === null || v >= 0)) return 'donut';
+  if (n > 12 || Math.max(...categories.map((c) => c.length)) > 14) return 'bar';
+  return 'column';
+}
+
+/** Whether category values read as an ordered axis — dates, or ISO dates and months */
+export function weGridRangeChartOrdered(raws: readonly unknown[]): boolean {
+  return raws.length > 0 && raws.every((r) => r instanceof Date || (typeof r === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(r)));
 }
 
 /** Whether a category column repeats a label — then combining is the sensible default */

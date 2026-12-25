@@ -2,6 +2,7 @@ import { WeGridDensity, WeGridLines, WeGridLineStyle, WeGridSortDirection } from
 import { WeGridColumnFilterState } from './we-grid-filter.model';
 import { WeGridColumnLayout, WeGridFormulaColumn } from './we-grid-layout.model';
 import { WeGridFormatRule } from './we-grid-format.model';
+import { WeGridChartSettings } from '../services/we-grid-range-chart.util';
 
 /**
  * A named snapshot of how the user looks at the grid — the column layout plus the filters, the
@@ -25,6 +26,7 @@ export interface WeGridSavedView {
   gridLines?: WeGridLines;
   gridLineStyle?: WeGridLineStyle;
   gridLineWidth?: number;
+  chart?: WeGridChartSettings;
   formatRules?: WeGridFormatRule[];
   formulaColumns?: WeGridFormulaColumn[];
 }

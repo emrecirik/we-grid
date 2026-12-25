@@ -70,7 +70,21 @@ export const weGridDefaultIcons: WeGridIcons = {
   palette: svg('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/>'),
   stripes: svg('<path d="M3 4h18v4H3V4Zm0 6h18v1.5H3V10Zm0 3.5h18v4H3v-4Zm0 6h18V21H3v-1.5Z"/>'),
   arrowUp: svg('<path d="M11 20V7.8l-5.6 5.6L4 12l8-8 8 8-1.4 1.4L13 7.8V20h-2Z"/>'),
-  function: svg('<path d="M15.6 3c-2.3 0-3.5 1.4-4 3.9L11.3 9H8.5v2h2.5l-1.3 6.4c-.3 1.4-.7 1.9-1.6 1.9-.4 0-.8-.1-1.1-.2l-.5 1.9c.5.2 1.1.3 1.7.3 2.2 0 3.3-1.4 3.8-3.9L13.1 11h3v-2h-2.6l.4-1.8c.3-1.5.8-2.1 1.7-2.1.4 0 .8.1 1.1.2l.5-1.9c-.5-.2-1-.4-1.6-.4Z"/>')
+  function: svg('<path d="M15.6 3c-2.3 0-3.5 1.4-4 3.9L11.3 9H8.5v2h2.5l-1.3 6.4c-.3 1.4-.7 1.9-1.6 1.9-.4 0-.8-.1-1.1-.2l-.5 1.9c.5.2 1.1.3 1.7.3 2.2 0 3.3-1.4 3.8-3.9L13.1 11h3v-2h-2.6l.4-1.8c.3-1.5.8-2.1 1.7-2.1.4 0 .8.1 1.1.2l.5-1.9c-.5-.2-1-.4-1.6-.4Z"/>'),
+  // Chart types (0.66.0) — the chart dialog's type picker
+  chartColumn: svg('<path d="M3 19h18v2H3zM5 11h3.5v7H5zm5.25-6h3.5v13h-3.5zM15.5 8H19v10h-3.5z"/>'),
+  chartBar: svg('<path d="M3 3h2v18H3zm3 2h9v3.5H6zm0 5.25h13v3.5H6zM6 15.5h7V19H6z"/>'),
+  chartLine: svg('<path d="M3 19h18v2H3z"/><path d="M4 15c3-1 3.5-7 7-7s4 4 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chartArea: svg('<path d="M4 18v-3c3-1 3.5-7 7-7s4 4 9-5v15z" opacity=".35"/><path d="M4 15c3-1 3.5-7 7-7s4 4 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chartCombo: svg('<path d="M3 19h18v2H3zm2-6h3.5v5H5zm5.25-3h3.5v8h-3.5zm5.25 2H19v6h-3.5z" opacity=".55"/><path d="M6 9l5-4 5 3 4-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chartPie: svg('<path d="M11 3.06A9 9 0 1 0 20.94 13H11z"/><path d="M13 3.06V11h7.94A9 9 0 0 0 13 3.06z" opacity=".55"/>'),
+  chartDonut: svg('<path d="M11 3.06A9 9 0 1 0 20.94 13h-3.03A6 6 0 1 1 11 6.09z"/><path d="M13 3.06v3.03A6 6 0 0 1 17.91 11h3.03A9 9 0 0 0 13 3.06z" opacity=".55"/>'),
+  chartTreemap: svg('<path d="M3 3h10v11H3zm11.5 0H21v6h-6.5zm0 7.5H21V21h-6.5z" /><path d="M3 15.5h10V21H3z" opacity=".55"/>'),
+  chartScatter: svg('<path d="M3 3h2v16h16v2H3z"/><circle cx="9" cy="14" r="2"/><circle cx="13" cy="9.5" r="2"/><circle cx="17.5" cy="12" r="2"/><circle cx="18" cy="5.5" r="2"/>'),
+  chartRadialBar: svg('<path d="M12 3a9 9 0 1 1-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5a4.5 4.5 0 1 1-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  chartFunnel: svg('<path d="M3 4h18v3.5H3zm3 6.25h12v3.5H6zM9 16.5h6V20H9z"/>'),
+  chartWaterfall: svg('<path d="M3 19h18v2H3zM4 10h3.5v8H4zm5-5h3.5v5H9zm5 2.5h3.5V12H14zM19 4h2v14h-2z"/>'),
+  chartHeatmap: svg('<path d="M3 3h5v5H3zm6.5 6.5h5v5h-5zM16 16h5v5h-5z"/><path d="M9.5 3h5v5h-5zM3 9.5h5v5H3zM16 9.5h5v5h-5zM9.5 16h5v5h-5z" opacity=".55"/><path d="M16 3h5v5h-5zM3 16h5v5H3z" opacity=".25"/>'),
 };
 
 /**

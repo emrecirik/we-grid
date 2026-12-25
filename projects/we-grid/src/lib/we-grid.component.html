@@ -1291,7 +1291,9 @@
       [columns]="chartDialog.columns"
       [groupColumns]="chartDialog.groupColumns"
       [type]="chartDialog.type"
+      [settings]="chartDialog.settings"
       [fileName]="exportFileName || gridKey"
+      (settingsChange)="onChartSettings($event)"
       (filter)="onChartFilter($event)"
       (closed)="closeRangeChart()"
     />

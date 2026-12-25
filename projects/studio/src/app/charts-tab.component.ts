@@ -8,6 +8,9 @@ interface ChartCard {
   title: string;
   data: WeChartData;
   stacked?: boolean;
+  showAverage?: boolean;
+  categoryAxisTitle?: string;
+  valueAxisTitle?: string;
 }
 
 /** One order's value — the grid's formula column, worked out here for the charts */
@@ -36,7 +39,19 @@ function sumBy(orders: readonly StudioOrder[], key: (o: StudioOrder) => string, 
       </div>
       <div class="charts">
         @for (card of cards; track $index) {
-          <we-chart [type]="card.type" [data]="card.data" [title]="card.title" [stacked]="!!card.stacked" [height]="260" [showValues]="card.type === 'waterfall' || card.type === 'column' || card.type === 'heatmap'" [showSummary]="true" [valueFormatter]="whole" />
+          <we-chart
+            [type]="card.type"
+            [data]="card.data"
+            [title]="card.title"
+            [stacked]="!!card.stacked"
+            [height]="260"
+            [showValues]="card.type === 'waterfall' || card.type === 'column' || card.type === 'heatmap'"
+            [showAverage]="!!card.showAverage"
+            [categoryAxisTitle]="card.categoryAxisTitle ?? ''"
+            [valueAxisTitle]="card.valueAxisTitle ?? ''"
+            [showSummary]="true"
+            [valueFormatter]="whole"
+          />
         }
       </div>
     </section>
@@ -68,6 +83,10 @@ export class ChartsTabComponent implements OnChanges {
     const byMonth = sumBy(o, (x) => x.date.slice(0, 7), orderTotal, months);
     const byStatus = sumBy(o, (x) => x.status, () => 1);
     const qtyByCategory = sumBy(o, (x) => x.category, (x) => x.qty);
+    const ordersByMonth = sumBy(o, (x) => x.date.slice(0, 7), () => 1, months);
+    const byProduct = sumBy(o, (x) => x.product, orderTotal);
+    const products = byProduct.keys;
+    const avg = (vs: number[]): number => vs.reduce((a, b) => a + b, 0) / (vs.length || 1);
     const statuses = byStatus.keys;
     // Each category's revenue split by status, for a stacked column
     const stacked: WeChartData = {
@@ -82,13 +101,32 @@ export class ChartsTabComponent implements OnChanges {
     this.cards = [
       { type: 'column', title: t.chartRevenueByCity, data: named(byCity, t.chartRevenue) },
       { type: 'waterfall', title: t.chartRevenueBuildUp, data: named(byCategory, t.chartRevenue) },
-      { type: 'line', title: t.chartRevenueByMonth, data: named(byMonth, t.chartRevenue) },
+      { type: 'line', title: t.chartRevenueByMonth, data: named(byMonth, t.chartRevenue), showAverage: true },
       { type: 'donut', title: t.chartOrdersByStatus, data: named(byStatus, t.chartOrders) },
       { type: 'column', title: t.chartCategoryByStatus, data: stacked, stacked: true },
       { type: 'bar', title: t.chartQtyByCategory, data: named(qtyByCategory, t.chartQty) },
       { type: 'funnel', title: t.chartOrdersByStatus, data: named(byStatus, t.chartOrders) },
       { type: 'radialBar', title: t.chartQtyByCategory, data: named(qtyByCategory, t.chartQty) },
-      { type: 'heatmap', title: t.chartOrdersHeatmap, data: heat }
+      { type: 'heatmap', title: t.chartOrdersHeatmap, data: heat },
+      {
+        type: 'combo',
+        title: t.chartRevenueAndOrders,
+        data: { categories: months, series: [{ name: t.chartRevenue, values: byMonth.series[0].values }, { name: t.chartOrders, values: ordersByMonth.series[0].values }] }
+      },
+      {
+        type: 'scatter',
+        title: t.chartPriceVsQty,
+        data: {
+          categories: products,
+          series: [
+            { name: t.chartUnitPrice, values: products.map((p) => Math.round(avg(o.filter((x) => x.product === p).map((x) => x.unitPrice)))) },
+            { name: t.chartQty, values: products.map((p) => o.filter((x) => x.product === p).reduce((a, x) => a + x.qty, 0)) }
+          ]
+        },
+        categoryAxisTitle: t.chartUnitPrice,
+        valueAxisTitle: t.chartQty
+      },
+      { type: 'treemap', title: t.chartRevenueByProduct, data: named(byProduct, t.chartRevenue) }
     ];
   }
 }

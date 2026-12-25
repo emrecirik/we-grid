@@ -15,6 +15,7 @@ import {
   OnChanges,
   OnDestroy,
   Output,
+  SimpleChanges,
   TemplateRef,
   ViewChild,
   ViewContainerRef
@@ -22,14 +23,17 @@ import {
 import { WE_GRID_LOCALE, WeGridLocale } from '../models/we-grid-locale.model';
 import {
   WE_CHART_MAX_SERIES,
+  WeChartCurve,
   WeChartData,
   WeChartPointClickEvent,
   WeChartType,
   weChartArc,
+  weChartAverage,
   weChartBarLabelFits,
   weChartBarPath,
   weChartColor,
   weChartColumnLabelFits,
+  weChartCurveCommands,
   weChartFold,
   weChartHeatShade,
   weChartLabelCollides,
@@ -42,6 +46,7 @@ import {
   weChartStatusColor,
   weChartSummary,
   weChartTicks,
+  weChartTreemap,
   weChartWaterfall
 } from './we-chart.util';
 
@@ -68,6 +73,23 @@ interface ValueLabel {
   cls?: string;
 }
 
+/** A line across the plot at a value — the average, or the target */
+interface RefLine {
+  pos: number;
+  label: string;
+  kind: 'average' | 'target';
+}
+
+/** A legend entry — `key` is what hiding it hides: a series name, or a category on a pie */
+interface LegendItem {
+  key: string;
+  label: string;
+  color: string;
+  /** Series index, or category index on a pie — what the hover highlights */
+  index: number;
+  off: boolean;
+}
+
 interface Hit {
   x: number;
   y: number;
@@ -77,12 +99,14 @@ interface Hit {
   series: number | null;
 }
 
-const PIE_LIKE: readonly WeChartType[] = ['pie', 'donut', 'radialBar', 'funnel'];
+const PIE_LIKE: readonly WeChartType[] = ['pie', 'donut', 'radialBar', 'funnel', 'treemap'];
 const SPARKLINE_HEIGHT = 40;
+/** Category labels of a crowded axis turn by this much (degrees) instead of dropping most of them */
+const LABEL_TURN = 40;
 
 /**
  * `<we-chart>` — column, bar, line, area, pie, donut, gauge, radial bar, progress, funnel,
- * sparkline, waterfall and heatmap charts in plain SVG, themed by the grid's
+ * sparkline, waterfall, heatmap, combo, scatter and treemap charts in plain SVG, themed by the grid's
  * CSS variables (`--we-grid-chart-1` … `-8`). Hovering shows the values, the legend names every
  * series, and a table view carries the same numbers for screen readers and print.
  */
@@ -110,12 +134,25 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() showValues = false;
   /** Gauge, radial bar and progress (without a target series): the value of a full arc/bar — the data's own maximum otherwise */
   @Input() max?: number;
-  /** Gauge: the target, marked on the arc; the arc turns green at ≥ 100%, amber at ≥ 70%, red below */
+  /**
+   * Gauge: the target, marked on the arc; the arc turns green at ≥ 100%, amber at ≥ 70%, red below.
+   * Column, bar, line, area and combo: a dashed line at this value.
+   */
   @Input() target?: number;
   /** Donut: show the total in the middle, with this caption under it (`''` for the total alone) */
   @Input() centerLabel?: string;
   /** Shows the chart's text summary (highest, lowest, total, trend) under it — screen readers get it either way */
   @Input() showSummary = false;
+  /** How line, area and combo lines run between points — `smooth` never overshoots a value */
+  @Input() curve: WeChartCurve = 'smooth';
+  /** Grow the marks in when the chart appears or its data changes — never under `prefers-reduced-motion` */
+  @Input() animated = true;
+  /** Column, bar, line, area and combo: a dashed line at the average of the values (stacked: of the category totals) */
+  @Input() showAverage = false;
+  /** Title of the category axis — on a scatter chart, of the horizontal value axis */
+  @Input() categoryAxisTitle = '';
+  /** Title of the value axis */
+  @Input() valueAxisTitle = '';
 
   /** A mark (bar, point, slice, ring, row, funnel step) or a category band was clicked, or Enter pressed on it */
   @Output() pointClick = new EventEmitter<WeChartPointClickEvent>();
@@ -123,10 +160,22 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
   @ViewChild('tipTpl', { static: true }) private tipTpl?: TemplateRef<unknown>;
 
   width = 600;
+  /** What is plotted — `full` with the series (or pie categories) the user hid from the legend emptied */
   shown: WeChartData = { categories: [], series: [] };
+  /** The data after folding into "Other", before hiding — the legend and the table show all of it */
+  full: WeChartData = { categories: [], series: [] };
+  /** Legend keys the user switched off */
+  readonly hidden = new Set<string>();
+  /** The legend entry under the pointer or focus — the rest of the chart fades back */
+  legendHover: number | null = null;
+  /** Bumped when the data or the type changes — its parity switches the animation, so the marks grow in again */
+  animKey = 0;
+  /** Where the marks grow from: the baseline, the centre of a ring, or nowhere (they fade in) */
+  anim: { kind: 'y' | 'x' | 'pop' | 'fade'; origin: string } = { kind: 'fade', origin: '0 0' };
   /** The chart in one sentence — the plot's accessible description */
   summaryText = '';
-  readonly summaryId = `we-chart-summary-${nextChartId++}`;
+  private readonly uid = nextChartId++;
+  readonly summaryId = `we-chart-summary-${this.uid}`;
   /** The value the arrow keys are on, while the plot has keyboard focus */
   kbd: { category: number; series: number } | null = null;
   /** What the polite live region last announced */
@@ -139,13 +188,18 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
   labels: ValueLabel[] = [];
   hits: Hit[] = [];
   ticks: { value: number; pos: number; label: string }[] = [];
-  xLabels: { pos: number; text: string; anchor: 'middle' | 'end' }[] = [];
+  xLabels: { pos: number; text: string; anchor: 'middle' | 'end'; turned?: boolean }[] = [];
+  /** Scatter: the horizontal value axis; combo: the right-hand axis of the line series */
+  xTicks: { value: number; pos: number; label: string }[] = [];
+  rightTicks: { value: number; pos: number; label: string }[] = [];
+  refLines: RefLine[] = [];
+  axisTitles: { x: number; y: number; text: string; turned: boolean }[] = [];
   /** Heatmap: the series names down the left, and the colour scale from lowest to highest value */
   rowLabels: { pos: number; text: string }[] = [];
   swatches: { x: number; y: number; w: number; h: number; opacity: number }[] = [];
   plot = { left: 0, top: 12, right: 0, bottom: 0 };
   baseline = 0;
-  hover: { x: number; y: number; category: number; series: number | null } | null = null;
+  hover: { x: number; y: number; category: number; series: number | null; band?: Hit } | null = null;
   total = 0;
   /** The drawn height — `height`, or 40px for a sparkline left at the default height */
   h = 300;
@@ -182,7 +236,14 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   /** Charts with value and category axes */
   get axes(): boolean {
-    return this.type === 'column' || this.type === 'bar' || this.type === 'line' || this.type === 'area' || this.type === 'waterfall';
+    return (
+      this.type === 'column' || this.type === 'bar' || this.type === 'line' || this.type === 'area' || this.type === 'waterfall' || this.type === 'combo' || this.type === 'scatter'
+    );
+  }
+
+  /** Charts whose hover lights up the whole category band behind the bars */
+  get banded(): boolean {
+    return this.type === 'column' || this.type === 'bar' || this.type === 'waterfall' || this.type === 'combo';
   }
 
   get clickable(): boolean {
@@ -193,14 +254,44 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     return this.type === 'bar';
   }
 
-  /** Legend entries — series, or for a pie the categories */
-  get legend(): { label: string; color: string }[] {
-    if (this.categorical) return this.shown.categories.map((label, i) => ({ label, color: weChartColor(i) }));
+  /** Legend entries — series, or for a pie the categories; a click hides or shows one */
+  get legend(): LegendItem[] {
+    const item = (key: string, color: string, index: number): LegendItem => ({ key, label: key, color, index, off: this.hidden.has(key) });
+    if (this.type === 'treemap') return [];
+    if (this.categorical) return this.full.categories.map((label, i) => item(label, weChartColor(i), i));
     if (this.type === 'gauge' || this.type === 'progress' || this.type === 'sparkline' || this.type === 'heatmap') return [];
-    return this.shown.series.length > 1 ? this.shown.series.map((s, i) => ({ label: s.name, color: weChartColor(i) })) : [];
+    // A scatter's first series is the horizontal axis, not something drawn
+    if (this.type === 'scatter') return this.full.series.length > 2 ? this.full.series.slice(1).map((s, i) => item(s.name, weChartColor(i), i + 1)) : [];
+    return this.full.series.length > 1 ? this.full.series.map((s, i) => item(s.name, weChartColor(i), i)) : [];
   }
 
-  ngOnChanges(): void {
+  /** The colour of series `i` — on a scatter chart the first series is the x axis and has none */
+  seriesColor(i: number): string {
+    return weChartColor(this.type === 'scatter' ? i - 1 : i);
+  }
+
+  /** The area fill of series `i` — unique per chart, as several charts share a page */
+  gradientId(i: number): string {
+    return `we-chart-${this.uid}-fill-${i}`;
+  }
+
+  /** Hides or shows a legend entry — never the last one showing */
+  toggleLegend(key: string): void {
+    if (this.hidden.has(key)) this.hidden.delete(key);
+    else if (this.legend.filter((l) => !l.off).length > 1) this.hidden.add(key);
+    else return;
+    this.layout();
+    this.cdr.markForCheck();
+  }
+
+  /** Faded while a legend entry is pointed at — everything but that series (or pie category) */
+  legendDim(series: number, category: number): boolean {
+    if (this.legendHover === null) return false;
+    return this.categorical ? category !== this.legendHover : series !== this.legendHover;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['data'] || changes['type'] || changes['stacked']) this.animKey++;
     this.layout();
   }
 
@@ -240,7 +331,7 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   onHit(hit: Hit): void {
-    this.hover = { x: hit.x + hit.w / 2, y: hit.y, category: hit.category, series: hit.series };
+    this.hover = { x: hit.x + hit.w / 2, y: hit.y, category: hit.category, series: hit.series, band: this.banded ? hit : undefined };
     this.showTip();
   }
 
@@ -335,8 +426,9 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     return this.type !== 'sparkline' && this.type !== 'gauge';
   }
 
-  /** A mark faded while another is hovered — another category, or on a heatmap another cell */
+  /** A mark faded while another is hovered — another category, or on a heatmap another cell — or another legend entry pointed at */
   dimmed(m: Mark): boolean {
+    if (this.legendDim(m.series, m.category)) return true;
     return !!this.hover && (this.hover.category !== m.category || (this.type === 'heatmap' && this.hover.series !== m.series));
   }
 
@@ -380,7 +472,13 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const otherLabel = this.locale.chartOther;
     const byCategory = (count: number) => weChartFold({ categories: this.data.categories, series: this.data.series.slice(0, count) }, WE_CHART_MAX_SERIES, otherLabel, true);
     this.h = this.type === 'sparkline' && this.height === 300 ? SPARKLINE_HEIGHT : this.height;
-    if (this.categorical) this.shown = byCategory(1);
+    if (this.type === 'treemap') {
+      // Largest first, so "Other" gathers the smallest rectangles, not whatever came last
+      const first = this.data.series[0];
+      const order = this.data.categories.map((_, i) => i).sort((a, b) => (first?.values[b] ?? 0) - (first?.values[a] ?? 0));
+      const sorted = { categories: order.map((i) => this.data.categories[i]), series: first ? [{ name: first.name, values: order.map((i) => first.values[i]) }] : [] };
+      this.shown = weChartFold(sorted, WE_CHART_MAX_SERIES, otherLabel, true);
+    } else if (this.categorical) this.shown = byCategory(1);
     else if (this.type === 'progress') this.shown = byCategory(2);
     else if (this.type === 'gauge') this.shown = { categories: this.data.categories, series: this.data.series.slice(0, 1) };
     else if (this.type === 'waterfall') {
@@ -393,7 +491,12 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     } else if (this.type === 'heatmap') {
       // Every series is a row of its own: folding rows into "Other" would add up unrelated cells
       this.shown = this.data;
+    } else if (this.type === 'scatter') {
+      // The first series is the x axis — the other eight keep their colours
+      this.shown = this.data.series.length > WE_CHART_MAX_SERIES + 1 ? { categories: this.data.categories, series: [this.data.series[0], ...weChartFold({ categories: this.data.categories, series: this.data.series.slice(1) }, WE_CHART_MAX_SERIES, otherLabel).series] } : this.data;
     } else this.shown = weChartFold(this.data, WE_CHART_MAX_SERIES, otherLabel);
+    this.full = this.shown;
+    this.shown = this.withoutHidden(this.shown);
     this.kbd = null;
     this.summaryText = this.summarize();
     this.tracks = [];
@@ -406,9 +509,16 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     this.xLabels = [];
     this.rowLabels = [];
     this.swatches = [];
+    this.xTicks = [];
+    this.rightTicks = [];
+    this.refLines = [];
+    this.axisTitles = [];
+    this.anim = { kind: 'fade', origin: '0 0' };
     this.hideTip();
     if (!this.shown.categories.length || !this.shown.series.length) return;
     if (this.isPie) this.layoutPie();
+    else if (this.type === 'treemap') this.layoutTreemap();
+    else if (this.type === 'scatter') this.layoutScatter();
     else if (this.type === 'gauge') this.layoutGauge();
     else if (this.type === 'radialBar') this.layoutRadialBar();
     else if (this.type === 'progress') this.layoutProgress();
@@ -416,6 +526,19 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     else if (this.type === 'sparkline') this.layoutSparkline();
     else if (this.type === 'heatmap') this.layoutHeatmap();
     else this.layoutCartesian();
+  }
+
+  /** `data` with what the legend hid emptied — the series keep their place, so their colours stay */
+  private withoutHidden(data: WeChartData): WeChartData {
+    if (!this.hidden.size) return data;
+    const keys = new Set(this.legend.map((l) => l.key));
+    // A key the data no longer has is forgotten
+    for (const key of [...this.hidden]) if (!keys.has(key)) this.hidden.delete(key);
+    if (this.categorical) {
+      const [first, ...rest] = data.series;
+      return { categories: data.categories, series: [{ ...first, values: first.values.map((v, c) => (this.hidden.has(data.categories[c]) ? null : v)) }, ...rest] };
+    }
+    return { categories: data.categories, series: data.series.map((s) => (this.hidden.has(s.name) ? { ...s, values: s.values.map(() => null) } : s)) };
   }
 
   /** The chart in one sentence, for screen readers and `showSummary` */
@@ -443,6 +566,7 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const inner = r * 0.72;
     const cx = this.width / 2;
     const cy = 8 + r;
+    this.anim = { kind: 'pop', origin: `${cx}px ${cy}px` };
     const start = -Math.PI / 2;
     const share = (v: number) => Math.min(1, Math.max(0, v / max));
     this.tracks.push({ d: weChartArc(cx, cy, r, inner, start, Math.PI / 2) });
@@ -468,6 +592,7 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const outerR = Math.max(30, Math.min(this.width, this.h) / 2 - 8);
     const cx = this.width / 2;
     const cy = this.h / 2;
+    this.anim = { kind: 'pop', origin: `${cx}px ${cy}px` };
     const ring = (outerR - outerR * 0.3) / values.length;
     const thickness = ring * 0.75;
     const sweepMax = Math.PI * 1.5;
@@ -492,6 +617,7 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const targetLine = !!targetSeries && rowH >= 46;
     const pct = new Intl.NumberFormat(this.locale.intlLocale, { style: 'percent', maximumFractionDigits: 0 });
     const w = this.width;
+    this.anim = { kind: 'x', origin: '0px 0px' };
     this.shown.categories.forEach((name, c) => {
       const v = valueSeries.values[c] ?? 0;
       const t = targetSeries?.values[c] ?? 0;
@@ -597,22 +723,11 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const xAt = (c: number) => Math.round((n > 1 ? p.left + c * step : this.width / 2) * 10) / 10;
     const yAt = (v: number) => Math.round((p.bottom - ((v - lo) / (hi - lo)) * (p.bottom - p.top)) * 10) / 10;
     series.forEach((s, i) => {
-      const pts: [number, number][] = [];
-      let d = '';
-      let pen = false;
-      s.values.forEach((v, c) => {
-        if (v === null || v === undefined) {
-          pen = false;
-          return;
-        }
-        const x = xAt(c);
-        const y = yAt(v);
-        d += `${pen ? 'L' : 'M'}${x},${y} `;
-        pen = true;
-        pts.push([x, y]);
-      });
-      const area = i === 0 && pts.length > 1 ? `M${pts[0][0]},${p.bottom} L${pts.map(([x, y]) => `${x},${y}`).join(' L')} L${pts[pts.length - 1][0]},${p.bottom} Z` : null;
-      this.lines.push({ d: d.trim(), area, color: weChartColor(i), series: i });
+      const pts: ([number, number] | null)[] = s.values.map((v, c) => (v === null || v === undefined ? null : [xAt(c), yAt(v)]));
+      const lineRuns = this.runs(pts);
+      const top = pts.filter((pt): pt is [number, number] => pt !== null);
+      const area = i === 0 && top.length > 1 ? `M${top[0][0]},${p.bottom} L${top[0][0]},${top[0][1]} ${weChartCurveCommands(top, this.curve)} L${top[top.length - 1][0]},${p.bottom} Z` : null;
+      this.lines.push({ d: this.pathOf(lineRuns), area, color: weChartColor(i), series: i });
     });
     const band = n > 1 ? step : this.width;
     for (let c = 0; c < n; c++) this.hits.push({ x: xAt(c) - band / 2, y: 0, w: band, h: this.h, category: c, series: null });
@@ -624,6 +739,7 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const r = Math.max(20, Math.min(this.h, this.width) / 2 - 12);
     const cx = this.width / 2;
     const cy = this.h / 2;
+    this.anim = { kind: 'pop', origin: `${cx}px ${cy}px` };
     const inner = this.type === 'donut' ? r * 0.6 : 0;
     let angle = 0;
     values.forEach((v, i) => {
@@ -654,16 +770,21 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
   private layoutCartesian(): void {
     const { categories, series } = this.shown;
     const n = categories.length;
+    const combo = this.type === 'combo';
     const steps = this.type === 'waterfall' ? weChartWaterfall(this.data.series[0]?.values ?? []) : null;
+    // A combo draws its first series as columns on the left axis, the others as lines on the right one
+    const primary = combo ? series.slice(0, 1) : series;
+    const secondary = combo ? series.slice(1).filter((s) => s.values.some((v) => v !== null && v !== undefined)) : [];
+    const stacked = this.stacked && !combo && this.type !== 'line';
     // Stacked totals (positive and negative separately) or the plain extremes; a waterfall's running totals
     let min = steps ? Math.min(0, ...steps.flatMap((s) => [s.from, s.to])) : 0;
     let max = steps ? Math.max(0, ...steps.flatMap((s) => [s.from, s.to])) : 0;
     for (let c = 0; c < n && !steps; c++) {
       let pos = 0;
       let neg = 0;
-      for (const s of series) {
+      for (const s of primary) {
         const v = s.values[c] ?? 0;
-        if (this.stacked && this.type !== 'line') {
+        if (stacked) {
           if (v >= 0) pos += v;
           else neg += v;
         } else {
@@ -674,13 +795,28 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
       max = Math.max(max, pos);
       min = Math.min(min, neg);
     }
+    const average = this.showAverage && !steps ? weChartAverage(primary, stacked) : null;
+    const refs: { value: number; kind: RefLine['kind'] }[] = [];
+    if (average !== null) refs.push({ value: average, kind: 'average' });
+    if (this.target !== undefined && Number.isFinite(this.target)) refs.push({ value: this.target, kind: 'target' });
+    for (const r of refs) {
+      max = Math.max(max, r.value);
+      min = Math.min(min, r.value);
+    }
     const catChars = Math.min(18, Math.max(...categories.map((c) => c.length)));
+    // Category labels turn when two neighbours would touch — judged on a plot width estimated
+    // before the tick labels are known, so the room they take can be counted in the headroom below
+    const shortened = categories.map((c) => (c.length > 18 ? `${c.slice(0, 17)}…` : c));
+    // The room two neighbouring labels need between their centres
+    const pairRoom = Math.max(0, ...shortened.map((c, i) => (i > 0 ? (weChartLabelWidth(c) + weChartLabelWidth(shortened[i - 1])) / 2 + 6 : 0)));
+    const turned = !this.horizontal && n > 1 && pairRoom > (this.width - 70) / n;
+    const turnRoom = turned ? Math.max(0, Math.min(16, catChars) * 6.5 * Math.sin((LABEL_TURN * Math.PI) / 180) - 8) : 0;
     // Reserve room above the plot for value labels that sit above bars/dots — bar labels sit beside the bar, not above
     const topPad = this.showValues && !this.horizontal ? 14 : 0;
     // Headroom on the value axis, so the label of the largest value fits outside its bar or above its point
-    if (this.showValues && max > 0 && !(this.stacked && this.horizontal)) {
-      const valueLen = this.horizontal ? this.width - 16 - Math.min(this.width * 0.35, 8 + catChars * 6.5) : this.h - 40 - topPad;
-      const widest = Math.max(...series.flatMap((s) => s.values.map((v) => (v && v > 0 ? weChartLabelWidth(this.format(v)) : 0))));
+    if (this.showValues && max > 0 && !(stacked && this.horizontal)) {
+      const valueLen = this.horizontal ? this.width - 16 - Math.min(this.width * 0.35, 8 + catChars * 6.5) : this.h - 40 - topPad - turnRoom;
+      const widest = Math.max(...primary.flatMap((s) => s.values.map((v) => (v && v > 0 ? weChartLabelWidth(this.format(v)) : 0))));
       const reserve = this.horizontal ? Math.min(valueLen / 2, widest + 6) : 14;
       if (valueLen > reserve) max += ((max - min) * reserve) / (valueLen - reserve);
     }
@@ -690,30 +826,66 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const compact = new Intl.NumberFormat(this.locale.intlLocale, { notation: 'compact', maximumFractionDigits: 1 });
     const tickLabels = tickValues.map((t) => compact.format(t));
     const labelChars = Math.max(...tickLabels.map((l) => l.length));
+    // The line series' own scale, on the right
+    const all2 = secondary.flatMap((s) => s.values).filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+    const ticks2 = all2.length ? weChartTicks(Math.min(...all2), Math.max(...all2)) : [];
+    const tickLabels2 = ticks2.map((t) => compact.format(t));
+    const labelChars2 = ticks2.length ? Math.max(...tickLabels2.map((l) => l.length)) : 0;
+    const catTitle = this.categoryAxisTitle.trim();
+    const valueTitle = this.valueAxisTitle.trim();
+    const titleRoom = 18;
     if (this.horizontal) {
-      this.plot = { left: Math.min(this.width * 0.35, 8 + catChars * 6.5), top: 8, right: this.width - 16, bottom: this.h - 24 };
+      this.plot = {
+        left: Math.min(this.width * 0.35, 8 + catChars * 6.5) + (catTitle ? titleRoom : 0),
+        top: 8,
+        right: this.width - 16,
+        bottom: this.h - 24 - (valueTitle ? titleRoom : 0)
+      };
     } else {
-      this.plot = { left: 10 + labelChars * 7, top: 12 + topPad, right: this.width - 12, bottom: this.h - 28 };
+      this.plot = {
+        left: 10 + labelChars * 7 + (valueTitle ? titleRoom : 0),
+        top: 12 + topPad,
+        right: this.width - 12 - (ticks2.length ? 8 + labelChars2 * 7 : 0),
+        bottom: this.h - 28 - (catTitle ? titleRoom : 0)
+      };
     }
     const p = this.plot;
+    const bandLen = (this.horizontal ? p.bottom - p.top : p.right - p.left) / n;
+    p.bottom -= turnRoom;
     const valueLen = this.horizontal ? p.right - p.left : p.bottom - p.top;
     const toPos = (v: number) => (this.horizontal ? p.left + ((v - lo) / (hi - lo)) * valueLen : p.bottom - ((v - lo) / (hi - lo)) * valueLen);
+    const lo2 = ticks2[0] ?? 0;
+    const hi2 = ticks2[ticks2.length - 1] ?? 1;
+    const toPos2 = (v: number) => p.bottom - ((v - lo2) / (hi2 - lo2)) * valueLen;
     this.baseline = toPos(0);
+    this.anim = this.horizontal ? { kind: 'x', origin: `${this.baseline}px 0px` } : { kind: 'y', origin: `0px ${this.baseline}px` };
     this.ticks = tickValues.map((value, i) => ({ value, pos: toPos(value), label: tickLabels[i] }));
+    this.rightTicks = ticks2.map((value, i) => ({ value, pos: toPos2(value), label: tickLabels2[i] }));
+    this.refLines = refs.map((r) => ({
+      pos: toPos(r.value),
+      kind: r.kind,
+      label: r.kind === 'average' ? this.locale.chartAverage(this.format(r.value)) : this.locale.chartTarget(this.format(r.value))
+    }));
+    this.axisTitles = this.cartesianTitles(catTitle, valueTitle);
 
-    const bandLen = (this.horizontal ? p.bottom - p.top : p.right - p.left) / n;
     const bandStart = (c: number) => (this.horizontal ? p.top : p.left) + c * bandLen;
 
-    // Category labels — thinned out so they never collide
-    const labelRoom = this.horizontal ? 16 : Math.min(120, catChars * 6.5 + 8);
+    // Category labels — turned when crowded, then thinned out so they never collide
+    const labelRoom = this.horizontal ? 16 : turned ? 15 : pairRoom;
     const every = Math.max(1, Math.ceil(labelRoom / bandLen));
+    const maxChars = turned ? 16 : 18;
     categories.forEach((text, c) => {
       if (c % every) return;
-      this.xLabels.push({ pos: bandStart(c) + bandLen / 2, text: text.length > 18 ? `${text.slice(0, 17)}…` : text, anchor: this.horizontal ? 'end' : 'middle' });
+      this.xLabels.push({
+        pos: bandStart(c) + bandLen / 2,
+        text: text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text,
+        anchor: this.horizontal || turned ? 'end' : 'middle',
+        turned
+      });
     });
 
     if (steps) {
-      const thickness = Math.max(2, Math.min(36, bandLen * 0.6));
+      const thickness = Math.max(2, Math.min(40, bandLen * 0.6));
       const colors = { up: 'var(--we-grid-success-color, #0ab39c)', down: 'var(--we-grid-danger-color, #f06548)', total: weChartColor(0) };
       steps.forEach((step, c) => {
         const across = bandStart(c) + (bandLen - thickness) / 2;
@@ -729,21 +901,21 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (this.type === 'column' || this.type === 'bar') {
-      const groups = this.stacked ? 1 : series.length;
-      const thickness = Math.max(2, Math.min(24, (bandLen * 0.72) / groups - 2));
+    if (this.type === 'column' || this.type === 'bar' || combo) {
+      const groups = stacked ? 1 : primary.length;
+      const thickness = Math.max(2, Math.min(40, (bandLen * 0.7) / groups - 2));
       for (let c = 0; c < n; c++) {
         const groupWidth = groups * thickness + (groups - 1) * 2;
         const start = bandStart(c) + (bandLen - groupWidth) / 2;
         let posAcc = 0;
         let negAcc = 0;
-        series.forEach((s, i) => {
+        primary.forEach((s, i) => {
           const v = s.values[c];
           if (v === null || v === undefined || v === 0) return;
-          const across = this.stacked ? start : start + i * (thickness + 2);
+          const across = stacked ? start : start + i * (thickness + 2);
           let from: number;
           let to: number;
-          if (this.stacked) {
+          if (stacked) {
             from = v >= 0 ? posAcc : negAcc;
             to = from + v;
             if (v >= 0) posAcc = to;
@@ -753,10 +925,10 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
             to = v;
           }
           // The 2px surface gap between stacked segments
-          const gap = this.stacked && from !== 0 ? (v >= 0 ? 1 : -1) * ((hi - lo) / valueLen) * 2 : 0;
+          const gap = stacked && from !== 0 ? (v >= 0 ? 1 : -1) * ((hi - lo) / valueLen) * 2 : 0;
           const base = toPos(from + gap);
           const tip = toPos(to);
-          const last = !this.stacked || i === series.length - 1 || series.slice(i + 1).every((x) => !x.values[c]);
+          const last = !stacked || i === primary.length - 1 || primary.slice(i + 1).every((x) => !x.values[c]);
           this.marks.push({ d: weChartBarPath(this.horizontal ? 'bar' : 'column', across, thickness, base, tip, last ? 4 : 0), color: weChartColor(i), series: i, category: c });
           if (this.showValues) this.labels.push(...this.barLabel(v, across, thickness, base, tip, i, p));
         });
@@ -766,6 +938,10 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
             : { x: bandStart(c), y: p.top, w: bandLen, h: p.bottom - p.top, category: c, series: null }
         );
       }
+      // A combo's lines, on the right-hand scale
+      series.forEach((s, i) => {
+        if (i > 0 && secondary.includes(s)) this.addLine(s.values, i, (c) => bandStart(c) + bandLen / 2, toPos2, null, n);
+      });
       return;
     }
 
@@ -773,38 +949,167 @@ export class WeChartComponent implements OnChanges, AfterViewInit, OnDestroy {
     const xAt = (c: number) => bandStart(c) + bandLen / 2;
     const acc = new Array(n).fill(0);
     series.forEach((s, i) => {
-      let d = '';
-      let pen = false;
-      let prevLabelX: number | null = null;
-      const top: [number, number][] = [];
-      const bottom: [number, number][] = [];
-      for (let c = 0; c < n; c++) {
-        const v = s.values[c];
-        if (v === null || v === undefined) {
-          pen = false;
-          continue;
-        }
-        const from = this.stacked && this.type === 'area' ? acc[c] : 0;
-        const to = from + v;
-        if (this.stacked && this.type === 'area') acc[c] = to;
-        const x = Math.round(xAt(c) * 10) / 10;
-        const y = Math.round(toPos(to) * 10) / 10;
-        d += `${pen ? 'L' : 'M'}${x},${y} `;
-        pen = true;
-        top.push([x, y]);
-        bottom.unshift([x, Math.round(toPos(from) * 10) / 10]);
-        if (n <= 40) {
-          this.dots.push({ x, y, color: weChartColor(i), series: i, category: c });
-          if (this.showValues && !weChartLabelCollides(prevLabelX, x)) {
-            this.labels.push({ x, y: y - 10, text: this.format(v), anchor: 'middle' });
-            prevLabelX = x;
-          }
-        }
-      }
-      const area = this.type === 'area' && top.length > 1 ? `M${[...top, ...bottom].map(([x, y]) => `${x},${y}`).join(' L')} Z` : null;
-      this.lines.push({ d: d.trim(), area, color: weChartColor(i), series: i });
+      const stackArea = this.stacked && this.type === 'area';
+      const from = stackArea ? [...acc] : null;
+      if (stackArea) s.values.forEach((v, c) => (acc[c] += v ?? 0));
+      this.addLine(
+        s.values.map((v, c) => (v === null || v === undefined ? null : (from ? from[c] : 0) + v)),
+        i,
+        xAt,
+        toPos,
+        this.type === 'area' ? (c) => toPos(from ? from[c] : 0) : null,
+        n,
+        s.values
+      );
     });
     for (let c = 0; c < n; c++) this.hits.push({ x: bandStart(c), y: p.top, w: bandLen, h: p.bottom - p.top, category: c, series: null });
+  }
+
+  /**
+   * One line series: its path (broken at empty values), an area down to `floor` when given, a
+   * marker per point (up to 40 categories) and the value labels. `tops` are the plotted values
+   * (stacked areas add up), `raw` what the labels say.
+   */
+  private addLine(
+    tops: (number | null | undefined)[],
+    i: number,
+    xAt: (c: number) => number,
+    toPos: (v: number) => number,
+    floor: ((c: number) => number) | null,
+    n: number,
+    raw: (number | null | undefined)[] = tops
+  ): void {
+    const r = (v: number) => Math.round(v * 10) / 10;
+    const pts: ([number, number] | null)[] = tops.map((v, c) => (v === null || v === undefined ? null : [r(xAt(c)), r(toPos(v))]));
+    let prevLabelX: number | null = null;
+    pts.forEach((pt, c) => {
+      if (!pt || n > 40) return;
+      this.dots.push({ x: pt[0], y: pt[1], color: weChartColor(i), series: i, category: c });
+      const v = raw[c];
+      if (this.showValues && v !== null && v !== undefined && !weChartLabelCollides(prevLabelX, pt[0])) {
+        this.labels.push({ x: pt[0], y: pt[1] - 10, text: this.format(v), anchor: 'middle' });
+        prevLabelX = pt[0];
+      }
+    });
+    const top = pts.filter((pt): pt is [number, number] => pt !== null);
+    let area: string | null = null;
+    if (floor && top.length > 1) {
+      const bottom = pts.flatMap((pt, c) => (pt ? [[r(xAt(c)), r(floor(c))] as [number, number]] : [])).reverse();
+      area = `M${top[0][0]},${top[0][1]} ${weChartCurveCommands(top, this.curve)} L${bottom[0][0]},${bottom[0][1]} ${weChartCurveCommands(bottom, this.curve)} Z`;
+    }
+    this.lines.push({ d: this.pathOf(this.runs(pts)), area, color: weChartColor(i), series: i });
+  }
+
+  /** The unbroken stretches of a line — an empty value ends one */
+  private runs(pts: ([number, number] | null)[]): [number, number][][] {
+    const runs: [number, number][][] = [];
+    let run: [number, number][] = [];
+    for (const pt of pts) {
+      if (pt) run.push(pt);
+      else if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length) runs.push(run);
+    return runs;
+  }
+
+  private pathOf(runs: [number, number][][]): string {
+    return runs.map((run) => `M${run[0][0]},${run[0][1]} ${weChartCurveCommands(run, this.curve)}`.trim()).join(' ');
+  }
+
+  /** Where the axis titles go: the value axis title turned up the left (bottom on a bar chart), the category one under the labels */
+  private cartesianTitles(catTitle: string, valueTitle: string): { x: number; y: number; text: string; turned: boolean }[] {
+    const p = this.plot;
+    const titles: { x: number; y: number; text: string; turned: boolean }[] = [];
+    const left = (text: string) => titles.push({ x: 12, y: (p.top + p.bottom) / 2, text, turned: true });
+    const below = (text: string) => titles.push({ x: (p.left + p.right) / 2, y: this.h - 4, text, turned: false });
+    if (this.horizontal) {
+      if (catTitle) left(catTitle);
+      if (valueTitle) below(valueTitle);
+    } else {
+      if (valueTitle) left(valueTitle);
+      if (catTitle) below(catTitle);
+    }
+    return titles;
+  }
+
+  /**
+   * One point per category at (first series, other series): both axes are values with round ticks,
+   * each later series a colour of its own. A category missing either value has no point.
+   */
+  private layoutScatter(): void {
+    const { categories, series } = this.shown;
+    const [xs, ...ys] = series;
+    if (!xs || !ys.length) return;
+    const finite = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
+    const allX = xs.values.filter(finite);
+    const allY = ys.flatMap((s) => s.values).filter(finite);
+    if (!allX.length || !allY.length) return;
+    const xTicks = weChartTicks(Math.min(...allX), Math.max(...allX));
+    const yTicks = weChartTicks(Math.min(...allY), Math.max(...allY));
+    const compact = new Intl.NumberFormat(this.locale.intlLocale, { notation: 'compact', maximumFractionDigits: 1 });
+    const yLabels = yTicks.map((t) => compact.format(t));
+    const catTitle = this.categoryAxisTitle.trim();
+    const valueTitle = this.valueAxisTitle.trim();
+    this.plot = {
+      left: 10 + Math.max(...yLabels.map((l) => l.length)) * 7 + (valueTitle ? 18 : 0),
+      top: 12,
+      right: this.width - 16,
+      bottom: this.h - 28 - (catTitle ? 18 : 0)
+    };
+    const p = this.plot;
+    const x0 = xTicks[0];
+    const x1 = xTicks[xTicks.length - 1];
+    const y0 = yTicks[0];
+    const y1 = yTicks[yTicks.length - 1];
+    const toX = (v: number) => p.left + ((v - x0) / (x1 - x0)) * (p.right - p.left);
+    const toY = (v: number) => p.bottom - ((v - y0) / (y1 - y0)) * (p.bottom - p.top);
+    this.baseline = toY(Math.max(y0, Math.min(y1, 0)));
+    this.anim = { kind: 'fade', origin: '0 0' };
+    this.ticks = yTicks.map((value, i) => ({ value, pos: toY(value), label: yLabels[i] }));
+    this.xTicks = xTicks.map((value) => ({ value, pos: toX(value), label: compact.format(value) }));
+    this.axisTitles = [
+      ...(valueTitle ? [{ x: 12, y: (p.top + p.bottom) / 2, text: valueTitle, turned: true }] : []),
+      ...(catTitle ? [{ x: (p.left + p.right) / 2, y: this.h - 4, text: catTitle, turned: false }] : [])
+    ];
+    const r = (v: number) => Math.round(v * 10) / 10;
+    ys.forEach((s, k) => {
+      const si = k + 1;
+      categories.forEach((_, c) => {
+        const x = xs.values[c];
+        const y = s.values[c];
+        if (!finite(x) || !finite(y)) return;
+        const px = r(toX(x));
+        const py = r(toY(y));
+        this.dots.push({ x: px, y: py, color: weChartColor(k), series: si, category: c });
+        this.hits.push({ x: px - 6, y: py - 6, w: 12, h: 12, category: c, series: si });
+      });
+    });
+  }
+
+  /** Rectangles sized by the first series, largest top-left, each holding its name and (when it fits) its value */
+  private layoutTreemap(): void {
+    const values = this.shown.series[0].values;
+    this.total = values.reduce<number>((a, v) => a + (v && v > 0 ? v : 0), 0);
+    this.anim = { kind: 'fade', origin: '0 0' };
+    for (const cell of weChartTreemap(values, 0, 0, this.width, this.h)) {
+      const c = cell.index;
+      const w = Math.max(0, cell.w - 2);
+      const h = Math.max(0, cell.h - 2);
+      this.marks.push({ d: weChartRoundRect(cell.x + 1, cell.y + 1, w, h, Math.min(4, w / 4, h / 4)), color: weChartColor(c), series: 0, category: c });
+      this.hits.push({ x: cell.x + cell.w / 2 - 1, y: cell.y + 2, w: 2, h: 2, category: c, series: 0 });
+      // A long name is shortened to its rectangle; under four letters it says nothing
+      const room = Math.floor((w - 12) / 6.5);
+      const full = this.shown.categories[c];
+      const name = full.length <= room ? full : room >= 4 ? `${full.slice(0, room - 1)}…` : '';
+      if (h < 18 || !name) continue;
+      const color = weChartLabelColor(c);
+      this.labels.push({ x: cell.x + 8, y: cell.y + 17, text: name, anchor: 'start', color, cls: 'we-chart__cell-name' });
+      const value = this.format(values[c]);
+      if (h >= 36 && weChartLabelWidth(value) + 12 <= w) this.labels.push({ x: cell.x + 8, y: cell.y + 32, text: value, anchor: 'start', color });
+    }
   }
 
   /** Value label for one column/bar segment — outside the bar when there's room, else inside with contrasting text */
